@@ -1,5 +1,6 @@
 'use strict'
-// The order of keys, copied unchanged from NeDB (lib/model.js), so that the trees here sort exactly like it does:
+// The order of keys, copied from NeDB (lib/model.js). The only change is that NaN comes before all other numbers:
+// there it used to be equal to all of them. The order is:
 // undefined, null, numbers, strings, booleans, dates, arrays, objects.
 //
 // (The MIT License)
@@ -32,7 +33,8 @@ const isDate = d => Object.prototype.toString.call(d) === '[object Date]'
 const compareNSB = (a, b) => {
   if (a < b) return -1
   if (a > b) return 1
-  return 0
+  if (a === b) return 0
+  return (b !== b) - (a !== a) // eslint-disable-line no-self-compare
 }
 
 const compareArrays = (a, b) => {

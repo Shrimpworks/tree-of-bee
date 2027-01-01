@@ -1,6 +1,6 @@
 {
   "name": "tree-of-bee",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "A fast sorted map for JavaScript: a B+tree that grows up with your data",
   "keywords": [
     "b-tree",

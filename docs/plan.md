@@ -19,6 +19,7 @@ Plain JavaScript first. No version wins everywhere, so `auto` picks one by the n
 - Tried keeping values per node in `big`. Ranges got about 30% faster, but mixed use about half as fast, so no
 - An API like `Map`, and switching by itself
 - Measured in browsers: see [the numbers](../measured/browsers.md). Switching at 100,000 keys suits them too
+- Measured inside NeDB: inserting, updating and removing take [about half the time](https://github.com/dills122/nedb/blob/claude/btree-experiments/experiments/btree/nedb/README.md)
 - Published on npm in January 2027: see [Releasing](releasing.md)
 
 ## Next
@@ -30,4 +31,3 @@ Plain JavaScript first. No version wins everywhere, so `auto` picks one by the n
 ## Later, maybe
 
 - ART in WebAssembly, for text keys
-- Plug a version into NeDB and measure a real `find` and `insert`

@@ -43,6 +43,11 @@ for (const version of versions) {
   same([...mixed.keys({ reverse: true })], keys)
   same([mixed.get(new Date(5)) !== undefined, mixed.get([1, 'x']), mixed.get(NaN), mixed.size], [true, '1,x', 'NaN', 8])
 
+  // NaN and invalid dates inside a key are not equal to everything
+  const deep = make([[[NaN], 'nan'], [[5], 5], [[-1], -1], [{ a: NaN }, 'a'], [{ a: 1 }, 1], [[new Date(NaN)], 'no date'], [[new Date(1)], 'date'], [new Date(NaN), 'none']])
+  same([deep.size, deep.get([NaN]), deep.get([5]), deep.get({ a: NaN }), deep.get([new Date(1)]), deep.get(new Date(NaN))], [8, 'nan', 5, 'a', 'date', 'none'])
+  same([...deep.values()], ['none', 'nan', -1, 5, 'no date', 'date', 'a', 1])
+
   // Own order for strings
   const back = new TreeOfBee([['a', 1], ['b', 2]], { version, compareStrings: (a, b) => a < b ? 1 : a > b ? -1 : 0 })
   same([...back.keys()], ['b', 'a'])
