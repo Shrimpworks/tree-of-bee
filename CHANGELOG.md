@@ -2,6 +2,10 @@
 
 Until 1.0.0, a new version can change how something is used. If so, it says that here.
 
+## 0.2.0
+
+- **New:** `compare`, your own order for all keys, and `compareObjects`, your own order for arrays and objects only. Nothing else changes.
+
 ## 0.1.3
 
 - **Fixed:** `NaN` or an invalid date inside an array or object was equal to every other number or date there. So `[NaN]` and `[5]` were the same key, and setting one replaced the value of the other.

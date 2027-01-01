@@ -94,7 +94,7 @@ new TreeOfBee(pairs, { version: 'big' })
 
 To find the nearest key at or below 80: `tree.range({ lte: 80, reverse: true, limit: 1 })[0]`.
 
-**Options:** `version` is `auto` (the default), `simple`, `fast` or `big`. `compareStrings` is your own order for text, which then always uses `simple`.
+**Options:** `version` is `auto` (the default), `simple`, `fast` or `big`. `compareStrings` is your own order for text, which then always uses `simple`. `compareObjects` is the same for arrays and objects, and leaves numbers and text as fast as they are. `compare` is your own order for every key, which is the slowest: `new TreeOfBee(pairs, { compare: (a, b) => b - a })`.
 
 **Keys** can be of any type, also mixed. They are sorted in this order: `undefined`, `null`, numbers, text, booleans, dates, arrays, objects. Two differences from a `Map`: dates, arrays and objects are the same key if their contents are the same, and for objects only the values count, not the names. Don't change a key after you used it.
 

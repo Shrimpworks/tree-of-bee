@@ -16,6 +16,8 @@ for (const [key, value] of scores) { const k: number = key; const v: string = va
 for (const key of scores.keys({ gte: 80 })) { const k: number = key; use(k) }
 scores.forEach((value, key, tree) => { const v: string = value; const k: number = key; use(v, k, tree.size) })
 const fromMap = new TreeOfBee(new Map([[new Date(), 1]]))
+const people = new TreeOfBee<{ name: string }, number>(null, { compare: (a, b) => a.name.length - b.name.length })
+people.set({ name: 'maya' }, 1)
 const any = new TreeOfBee(); any.set(1, 'a').set('b', 2)
 
 // @ts-expect-error this version doesn't exist

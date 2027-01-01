@@ -54,6 +54,20 @@ for (const version of versions) {
 
   const tree0 = () => make(Array.from({ length: 3000 }, (_, i) => [i % 2 ? i : 'k' + i, i]))
 
+  // Own order for everything, here from high to low and with names
+  const down0 = (a, b) => a.v < b.v ? 1 : a.v > b.v ? -1 : 0
+  const own = make(); const o = new TreeOfBee([[{ v: 1 }, 'a'], [{ v: 3 }, 'c'], [{ v: 2 }, 'b'], [{ v: 3 }, 'again']], { version, compare: down0 })
+  same([...o.values()], ['again', 'b', 'a']); same(o.get({ v: 2 }), 'b'); same(o.range({ gt: { v: 3 } }).length, 2)
+  same([o.set({ v: 2 }, 'B').get({ v: 2 }), o.delete({ v: 1 }), o.size, o.last()[1], own.size], ['B', true, 2, 'B', 0])
+  const numbers = new TreeOfBee(Array.from({ length: 500 }, (_, i) => [i, i]), { version, compare: (a, b) => b - a })
+  same([numbers.first(), numbers.range({ gte: 10, lt: 7 }), numbers.get(77)], [[499, 499], [[10, 10], [9, 9], [8, 8]], 77])
+  const words = new TreeOfBee([['b', 1], ['A', 2], ['a', 3]], { version, compare: (a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0 })
+  same([words.size, words.get('a'), words.get('A'), words.get('B')], [2, 3, 3, 1])
+
+  // Own order for arrays and objects only
+  const byLength = new TreeOfBee([[[1, 2, 3], 'three'], [[9], 'one'], ['x', 'text'], [5, 'five'], [new Date(1), 'date']], { version, compareObjects: (a, b) => a.length - b.length })
+  same([...byLength.values()], ['five', 'text', 'date', 'one', 'three']); same([byLength.get([7]), byLength.get([7, 7])], ['one', undefined])
+
   // Changing the tree while looping over it
   const busy = make(Array.from({ length: 2000 }, (_, i) => [i, i])); const got = []
   for (const [key] of busy) { got.push(key); busy.delete(key); if (key % 2) busy.delete(key + 1); if (key === 1999) busy.set(5000, 0) }
@@ -96,6 +110,7 @@ for (const version of versions) {
 
 assert.throws(() => new TreeOfBee(null, { version: 'bigger' }), /no version/)
 assert.throws(() => new TreeOfBee({ version: 'big' }), /Options go second/)
+assert.throws(() => new TreeOfBee(null, { compare: () => 0, compareStrings: () => 0 }), /already decides/)
 // Switching by itself
 const t = new TreeOfBee()
 for (let i = 0; i < 120000; i++) t.set(i * 7 % 120011, i)

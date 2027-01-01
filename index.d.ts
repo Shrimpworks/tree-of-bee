@@ -1,10 +1,14 @@
 export type Version = 'auto' | 'simple' | 'fast' | 'big'
 
-export interface Options {
+export interface Options<K = any> {
   /** `auto` (the default) changes version by itself while the tree grows */
   version?: Version
   /** Your own order for strings: negative, zero or positive. Strings then always use `simple` */
   compareStrings?: (a: string, b: string) => number
+  /** Your own order for arrays and objects: negative, zero or positive. Numbers and strings stay as fast as they are */
+  compareObjects?: (a: any, b: any) => number
+  /** Your own order for all keys: negative, zero or positive. Slower, because then nothing can be assumed about keys */
+  compare?: (a: K, b: K) => number
 }
 
 /** Which part of the tree, and in which direction. Leave out a side to have no limit there */
@@ -32,7 +36,7 @@ export interface Range<K> {
  */
 export class TreeOfBee<K = any, V = any> implements Iterable<[K, V]> {
   /** From [key, value] pairs in any order, like Map. Fastest if they are sorted already */
-  constructor (pairs?: Iterable<readonly [K, V]> | null, options?: Options)
+  constructor (pairs?: Iterable<readonly [K, V]> | null, options?: Options<K>)
 
   /** The number of keys */
   readonly size: number

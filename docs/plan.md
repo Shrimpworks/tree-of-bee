@@ -25,7 +25,7 @@ Plain JavaScript first. No version wins everywhere, so `auto` picks one by the n
 ## Next
 
 1. Let `auto` stay with `simple` for long keys with shared beginnings, if that can be seen cheaply.
-2. Several values per key, which NeDB needs for indexes that aren't unique.
+2. Use it in NeDB, after its 3.0.0. A list per key turned out to be enough for indexes that aren't unique.
 3. Make `forEach` faster, and use less memory for text.
 
 ## Later, maybe

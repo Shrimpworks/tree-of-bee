@@ -5,7 +5,7 @@ const { StrTree } = require('./trees/str')
 const { FlatNum, FlatStr } = require('./trees/flat')
 const { Growing } = require('./trees/auto')
 const { SplitTree } = require('./trees/split')
-const { compareThings } = require('./compare')
+const { compareThings, isDate } = require('./compare')
 
 const lessThan = (a, b) => a < b ? -1 : a > b ? 1 : 0
 const simple = () => new PlainTree({ compare: lessThan })
@@ -17,6 +17,7 @@ const versions = {
 }
 
 const MISSING = {}
+const isObject = v => typeof v === 'object' && v !== null && !isDate(v)
 
 // From { gte, lt } to a key and a mode for both sides. A side that is undefined has no limit
 const lowMode = range => !range ? NONE : range.gt !== undefined ? WITHOUT : range.gte !== undefined ? WITH : NONE
@@ -32,11 +33,13 @@ function limitOf (range) {
 
 /** A Map that keeps its keys sorted, and can give you everything between two keys. See index.d.ts for all details */
 class TreeOfBee {
-  constructor (pairs, { version = 'auto', compareStrings } = {}) {
+  constructor (pairs, { version = 'auto', compare, compareStrings, compareObjects } = {}) {
     if (!Object.prototype.hasOwnProperty.call(versions, version)) throw new Error(`There is no version "${version}". Choose auto, simple, fast or big`)
-    this._compare = compareStrings ? (a, b) => compareThings(a, b, compareStrings) : (a, b) => compareThings(a, b)
+    if (compare && (compareStrings || compareObjects)) throw new Error('compare already decides about every key, so leave out compareStrings and compareObjects')
+    const standard = compareStrings ? (a, b) => compareThings(a, b, compareStrings) : (a, b) => compareThings(a, b)
+    this._compare = compare || (compareObjects ? (a, b) => isObject(a) && isObject(b) ? compareObjects(a, b) : standard(a, b) : standard)
     const [numbers, strings] = versions[version]
-    this._options = { compare: this._compare, customStrings: !!compareStrings, numbers, strings }
+    this._options = { compare: this._compare, custom: !!compare, customStrings: !!compareStrings, numbers, strings }
     this._changes = 0
     this.clear()
     if (pairs !== undefined && pairs !== null) this._load(pairs)
@@ -57,7 +60,7 @@ class TreeOfBee {
   }
 
   get size () { return this._tree.size }
-  clear () { this._changes++; this._tree = new SplitTree(this._options) }
+  clear () { this._changes++; this._tree = this._options.custom ? new PlainTree(this._options) : new SplitTree(this._options) }
 
   get (key, otherwise) { return this._tree.get(key, otherwise) }
   has (key) { return this._tree.get(key, MISSING) !== MISSING }

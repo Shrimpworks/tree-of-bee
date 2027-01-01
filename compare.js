@@ -93,4 +93,4 @@ const compareThings = (a, b, _compareStrings) => {
   return compareNSB(aKeys.length, bKeys.length)
 }
 
-module.exports = { compareThings }
+module.exports = { compareThings, isDate }

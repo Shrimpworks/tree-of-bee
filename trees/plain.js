@@ -17,9 +17,11 @@ class Node {
 }
 
 class PlainTree {
-  constructor ({ compare, customStrings = false }) {
+  // custom: `compare` decides about everything, also about two numbers or two strings
+  constructor ({ compare, customStrings = false, custom = false }) {
     this.compare = compare
     this.customStrings = customStrings
+    this.custom = custom
     this.clear()
   }
 
@@ -72,7 +74,7 @@ class PlainTree {
 
   insert (key, value) {
     const t = typeof key
-    const kind = t === 'string' && !this.customStrings ? STRINGS : t === 'number' && key === key ? NUMBERS : ANY // eslint-disable-line no-self-compare
+    const kind = this.custom ? ANY : t === 'string' && !this.customStrings ? STRINGS : t === 'number' && key === key ? NUMBERS : ANY // eslint-disable-line no-self-compare
     if (kind !== this.kind) this.kind = this.kind === EMPTY ? kind : ANY
     const simple = this.kind !== ANY
 
@@ -177,6 +179,9 @@ class PlainTree {
   }
 
   // Adds the values between the bounds to `out`
+  // Adds a key, or gives it another value
+  set (key, value) { if (!this.insert(key, value)) this.replace(key, value) }
+
   // Gives a key that is there another value
   replace (key, value) { const { leaf, i } = this._seek(key, false); leaf.refs[i] = value }
   _key (x, i) { return x.keys[i] }
@@ -209,7 +214,7 @@ class PlainTree {
     const first = keys[0]; const last = keys[keys.length - 1]
     const t = typeof first
     // Sorted by type first, so if both ends have the same type everything in between does too
-    this.kind = t !== typeof last ? ANY : t === 'string' && !this.customStrings ? STRINGS : t === 'number' ? NUMBERS : ANY
+    this.kind = this.custom || t !== typeof last ? ANY : t === 'string' && !this.customStrings ? STRINGS : t === 'number' ? NUMBERS : ANY
     this.size = keys.length
     let level = []; let seps = []
     let before = null
