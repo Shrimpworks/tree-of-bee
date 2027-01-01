@@ -61,13 +61,13 @@ class PlainTree {
     return lo
   }
 
-  get (key) {
+  get (key, otherwise) {
     const simple = this._simple(key)
     let x = this.root
     while (!x.leaf) x = x.refs[this._upper(x, key, simple)]
     const i = this._lower(x, key, simple)
-    if (i === x.n) return undefined
-    return (simple ? x.keys[i] === key : this.compare(x.keys[i], key) === 0) ? x.refs[i] : undefined
+    if (i === x.n) return otherwise
+    return (simple ? x.keys[i] === key : this.compare(x.keys[i], key) === 0) ? x.refs[i] : otherwise
   }
 
   insert (key, value) {
@@ -170,6 +170,10 @@ class PlainTree {
   }
 
   // Adds the values between the bounds to `out`
+  // Gives a key that is there another value
+  replace (key, value) { const { leaf, i } = this._seek(key, false); leaf.refs[i] = value }
+  _key (x, i) { return x.keys[i] }
+  collect (b, reverse, limit, keys, values) { collect(this, b, reverse, limit, keys, values) }
   range (b, out) { return scan(this, b, out) }
   walk (fn) { walk(this, fn) }
 
@@ -218,12 +222,8 @@ class PlainTree {
 
 // Shared by the JavaScript trees: find both ends first, then copy everything in between without comparing
 function scan (tree, b, out) {
-  let x, i, endLeaf, end
-  if ('$gt' in b || '$gte' in b) ({ leaf: x, i } = '$gt' in b ? tree._seek(b.$gt, true) : tree._seek(b.$gte, false))
-  else { x = tree.root; while (!x.leaf) x = x.refs[0]; i = 0 }
-  if ('$lt' in b || '$lte' in b) ({ leaf: endLeaf, i: end } = '$lte' in b ? tree._seek(b.$lte, true) : tree._seek(b.$lt, false))
-  else { endLeaf = tree.root; while (!endLeaf.leaf) endLeaf = endLeaf.refs[endLeaf.n]; end = endLeaf.n }
   if (empty(tree, b)) return out
+  let { x, i, endLeaf, end } = ends(tree, b)
   for (;;) {
     const refs = x.refs
     const stop = x === endLeaf ? end : x.n
@@ -231,6 +231,46 @@ function scan (tree, b, out) {
     if (x === endLeaf || x.next === null) return out
     x = x.next; i = 0
   }
+}
+
+// The same with keys, a limit, and in either direction. `keys` can be null, or true to get [key, value] pairs in `values`
+function collect (tree, b, reverse, limit, keys, values) {
+  if (limit <= 0 || empty(tree, b)) return
+  let { x, i, endLeaf, end } = ends(tree, b)
+  if (reverse) {
+    const startLeaf = x; const start = i
+    x = endLeaf; i = end
+    for (;;) {
+      const stop = x === startLeaf ? start : 0
+      while (i-- > stop) {
+        if (keys === true) values.push([tree._key(x, i), x.refs[i]])
+        else { if (keys) keys.push(tree._key(x, i)); values.push(x.refs[i]) }
+        if (--limit === 0) return
+      }
+      if (x === startLeaf || x.prev === null) return
+      x = x.prev; i = x.n
+    }
+  }
+  for (;;) {
+    const stop = x === endLeaf ? end : x.n
+    for (; i < stop; i++) {
+      if (keys === true) values.push([tree._key(x, i), x.refs[i]])
+      else { if (keys) keys.push(tree._key(x, i)); values.push(x.refs[i]) }
+      if (--limit === 0) return
+    }
+    if (x === endLeaf || x.next === null) return
+    x = x.next; i = 0
+  }
+}
+
+// Where a range starts, and the place just after its end
+function ends (tree, b) {
+  let x, i, endLeaf, end
+  if ('$gt' in b || '$gte' in b) ({ leaf: x, i } = '$gt' in b ? tree._seek(b.$gt, true) : tree._seek(b.$gte, false))
+  else { x = tree.root; while (!x.leaf) x = x.refs[0]; i = 0 }
+  if ('$lt' in b || '$lte' in b) ({ leaf: endLeaf, i: end } = '$lte' in b ? tree._seek(b.$lte, true) : tree._seek(b.$lt, false))
+  else { endLeaf = tree.root; while (!endLeaf.leaf) endLeaf = endLeaf.refs[endLeaf.n]; end = endLeaf.n }
+  return { x, i, endLeaf, end }
 }
 
 // A range that ends before it starts would walk past its own end
@@ -247,4 +287,4 @@ function walk (tree, fn) {
   for (; x; x = x.next) for (let i = 0; i < x.n; i++) fn(x.refs[i])
 }
 
-module.exports = { PlainTree, scan, walk, CAP }
+module.exports = { PlainTree, scan, collect, walk, CAP }

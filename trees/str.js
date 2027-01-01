@@ -5,7 +5,7 @@
 //  - prefix skipping: all keys that can end up in a node share the start that the two separators around the node share.
 //    The node's heads start after that, so long shared beginnings don't make all heads equal.
 // Used as a part of trees/split.js
-const { scan, walk, CAP } = require('./plain')
+const { scan, collect, walk, CAP } = require('./plain')
 const WORTH = 3 // only skip more characters if it is at least this many: another skip means computing another head
 const FILL = CAP - (CAP >> 2)
 
@@ -68,7 +68,7 @@ class StrTree {
     return x
   }
 
-  get (key) {
+  get (key, otherwise) {
     // A key without the shared beginning takes a wrong turn here, but it isn't in the tree, so it isn't found either
     const pool = this.pool
     let x = this.root; let skip = x.skip; let h = head(key, skip)
@@ -77,7 +77,7 @@ class StrTree {
       if (x.skip !== skip) { skip = x.skip; h = head(key, skip) }
     }
     const i = lower(pool, x, key, h)
-    return i < x.n && pool[x.base + i] === h && x.keys[i] === key ? x.refs[i] : undefined
+    return i < x.n && pool[x.base + i] === h && x.keys[i] === key ? x.refs[i] : otherwise
   }
 
   insert (key, value) {
@@ -279,6 +279,10 @@ class StrTree {
     }
   }
 
+  // Gives a key that is there another value
+  replace (key, value) { const { leaf, i } = this._seek(key, false); leaf.refs[i] = value }
+  _key (x, i) { return x.keys[i] }
+  collect (b, reverse, limit, keys, values) { collect(this, b, reverse, limit, keys, values) }
   range (b, out) { return scan(this, b, out) }
   walk (fn) { walk(this, fn) }
 }

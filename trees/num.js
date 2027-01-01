@@ -1,7 +1,7 @@
 'use strict'
 // B+tree for numbers only. All keys sit in one typed array: node number b owns places b to b + CAP.
 // Used as a part of trees/split.js, which sends every key type to a tree that suits it
-const { scan, walk, CAP } = require('./plain')
+const { scan, collect, walk, CAP } = require('./plain')
 const FILL = CAP - (CAP >> 2)
 
 class Node {
@@ -34,12 +34,12 @@ class NumTree {
     return x
   }
 
-  get (key) {
+  get (key, otherwise) {
     const pool = this.pool
     let x = this.root
     while (!x.leaf) x = x.refs[upper(pool, x.base, x.n, key)]
     const i = lower(pool, x.base, x.n, key)
-    return i < x.n && pool[x.base + i] === key ? x.refs[i] : undefined
+    return i < x.n && pool[x.base + i] === key ? x.refs[i] : otherwise
   }
 
   insert (key, value) {
@@ -170,6 +170,10 @@ class NumTree {
   // Makes the block big enough for this many nodes at once, instead of doubling it time after time
   _room (nodes) { if (nodes * CAP > this.pool.length) { const old = this.pool; this.pool = new Float64Array(nodes * CAP); this.pool.set(old) } }
 
+  // Gives a key that is there another value
+  replace (key, value) { const { leaf, i } = this._seek(key, false); leaf.refs[i] = value }
+  _key (x, i) { return this.pool[x.base + i] }
+  collect (b, reverse, limit, keys, values) { collect(this, b, reverse, limit, keys, values) }
   range (b, out) { return scan(this, b, out) }
   walk (fn) { walk(this, fn) }
 }

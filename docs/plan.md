@@ -15,7 +15,7 @@ Plain JavaScript first. No version wins everywhere, so `auto` picks one by the n
 - Tried two fixes for long shared beginnings. Neither helped
 - Found out why `heads` looked slow with a million keys: one memory cleanup during the measurement
 - Building from sorted keys in one go
-- One small API, and switching by itself
+- An API like `Map`, and switching by itself
 - A name: `tree-of-bee` was free on npm in January 2027
 
 ## Next
@@ -23,9 +23,8 @@ Plain JavaScript first. No version wins everywhere, so `auto` picks one by the n
 1. Measure in browsers: Chromium, Firefox and Safari's engine. The sizes at which `auto` switches come from Node.
 2. Let `auto` stay with `simple` for long keys with shared beginnings, if that can be seen cheaply.
 3. Several values per key, which NeDB needs for indexes that aren't unique.
-4. Give keys back from `range` and `forEach`, not only values.
-5. Find out why short ranges are slow with a million numbers.
-6. Publish on npm.
+4. Make short ranges of numbers faster.
+5. Publish on npm: see [Releasing](releasing.md).
 
 ## Later, maybe
 

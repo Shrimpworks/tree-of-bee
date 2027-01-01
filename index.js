@@ -7,66 +7,118 @@ const { Growing } = require('./trees/auto')
 const { SplitTree } = require('./trees/split')
 const { compareThings } = require('./compare')
 
-const parts = {
+const lessThan = (a, b) => a < b ? -1 : a > b ? 1 : 0
+const simple = () => new PlainTree({ compare: lessThan })
+const versions = {
   auto: [() => new Growing('numbers'), () => new Growing('strings')],
-  simple: null,
+  simple: [simple, simple],
   fast: [() => new NumTree(), () => new StrTree()],
   big: [() => new FlatNum(), () => new FlatStr()]
 }
 
-/**
- * A sorted tree with one value per key. Keys can be of any type and are sorted like NeDB does:
- * undefined, null, numbers, strings, booleans, dates, arrays, objects.
- */
+const MISSING = {}
+
+// From { gte, lt } to what the trees use. A side that is undefined has no limit
+function bounds (range) {
+  const b = {}
+  if (range) {
+    if (range.gt !== undefined) b.$gt = range.gt
+    else if (range.gte !== undefined) b.$gte = range.gte
+    if (range.lte !== undefined) b.$lte = range.lte
+    else if (range.lt !== undefined) b.$lt = range.lt
+  }
+  return b
+}
+
+function limitOf (range) {
+  if (!range || range.limit === undefined) return Infinity
+  if (!(range.limit >= 0)) throw new TypeError('The limit has to be a number from 0 up')
+  return Math.floor(range.limit)
+}
+
+/** A Map that keeps its keys sorted, and can give you everything between two keys. See index.d.ts for all details */
 class TreeOfBee {
-  /**
-   * @param {object} [options]
-   * @param {'auto'|'simple'|'fast'|'big'} [options.version] `auto` changes version by itself while the tree grows
-   * @param {function(string, string): number} [options.compareStrings] your own order for strings. Those always use `simple`
-   */
-  constructor ({ version = 'auto', compareStrings } = {}) {
-    if (!Object.prototype.hasOwnProperty.call(parts, version)) throw new Error(`There is no version "${version}". Choose auto, simple, fast or big`)
+  constructor (pairs, { version = 'auto', compareStrings } = {}) {
+    if (!Object.prototype.hasOwnProperty.call(versions, version)) throw new Error(`There is no version "${version}". Choose auto, simple, fast or big`)
     this._compare = compareStrings ? (a, b) => compareThings(a, b, compareStrings) : (a, b) => compareThings(a, b)
-    this._version = version
-    this._options = { compare: this._compare, customStrings: !!compareStrings }
+    const [numbers, strings] = versions[version]
+    this._options = { compare: this._compare, customStrings: !!compareStrings, numbers, strings }
+    this._changes = 0
     this.clear()
+    if (pairs !== undefined && pairs !== null) this._load(pairs)
+  }
+
+  _load (pairs) {
+    if (typeof pairs[Symbol.iterator] !== 'function') throw new TypeError('The first argument has to be a list of [key, value] pairs. Options go second: new TreeOfBee(null, { version })')
+    let list = [...pairs]
+    const compare = (a, b) => this._compare(a[0], b[0])
+    let sorted = true
+    for (let i = 1; i < list.length && sorted; i++) sorted = compare(list[i - 1], list[i]) < 0
+    if (!sorted) {
+      // Sorting keeps the order of equal keys, so the last one of them is the one that was given last
+      list.sort(compare)
+      list = list.filter((pair, i) => i === list.length - 1 || compare(pair, list[i + 1]) !== 0)
+    }
+    this._tree.build(list.map(pair => pair[0]), list.map(pair => pair[1]))
   }
 
   get size () { return this._tree.size }
+  clear () { this._changes++; this._tree = new SplitTree(this._options) }
 
-  clear () {
-    const p = parts[this._version]
-    this._tree = p ? new SplitTree({ ...this._options, numbers: p[0], strings: p[1] }) : new PlainTree(this._options)
+  get (key, otherwise) { return this._tree.get(key, otherwise) }
+  has (key) { return this._tree.get(key, MISSING) !== MISSING }
+  set (key, value) { this._changes++; this._tree.set(key, value); return this }
+  insert (key, value) { this._changes++; return this._tree.insert(key, value) }
+  delete (key) { this._changes++; return this._tree.delete(key) }
+
+  range (range) {
+    const pairs = []
+    this._tree.collect(bounds(range), !!(range && range.reverse), limitOf(range), true, pairs)
+    return pairs
   }
 
-  /** The value for a key, or undefined */
-  get (key) { return this._tree.get(key) }
+  first () { return this.range({ limit: 1 })[0] }
+  last () { return this.range({ limit: 1, reverse: true })[0] }
 
-  /** Adds a key. Returns false, and changes nothing, if it is already there */
-  insert (key, value) { return this._tree.insert(key, value) }
-
-  /** Removes a key. Returns false if it wasn't there */
-  delete (key) { return this._tree.delete(key) }
-
-  /** The values between the bounds, in order: { $gt or $gte, $lt or $lte } */
-  range (bounds) { return this._tree.range(bounds, []) }
-
-  /** Calls the function with every value, in order */
-  forEach (fn) { this._tree.walk(v => { fn(v) }) }
-
-  /** A tree from [key, value] pairs in any order. Much faster than inserting one by one if they are sorted already */
-  static from (pairs, options) {
-    const tree = new TreeOfBee(options); const compare = tree._compare
-    const list = [...pairs]
-    let sorted = true
-    for (let i = 1; i < list.length && sorted; i++) sorted = compare(list[i - 1][0], list[i][0]) < 0
-    if (!sorted) {
-      list.sort((a, b) => compare(a[0], b[0]))
-      for (let i = 1; i < list.length; i++) if (compare(list[i - 1][0], list[i][0]) === 0) throw new Error('The same key appears twice: ' + String(list[i][0]))
+  // Takes a few at a time. After a change to the tree it takes new ones, starting from where it was.
+  // So like with a Map, keys removed during a loop don't come up any more, and new ones further on do
+  * _each (range, pick) {
+    const b = bounds(range); const reverse = !!(range && range.reverse)
+    let left = limitOf(range); let size = 16
+    while (left > 0) {
+      const keys = []; const values = []; const ask = Math.min(size, left); const changes = this._changes
+      this._tree.collect(b, reverse, ask, keys, values)
+      let i = 0
+      while (i < values.length && changes === this._changes) { yield pick(keys[i], values[i]); i++ }
+      const changed = changes !== this._changes
+      if (!changed && values.length < ask) return
+      left -= i
+      size = changed ? 16 : Math.min(size * 4, 1024)
+      if (reverse) { delete b.$lte; b.$lt = keys[i - 1] } else { delete b.$gte; b.$gt = keys[i - 1] }
     }
-    tree._tree.build(list.map(p => p[0]), list.map(p => p[1]))
-    return tree
   }
+
+  entries (range) { return this._each(range, (key, value) => [key, value]) }
+  keys (range) { return this._each(range, key => key) }
+  values (range) { return this._each(range, (key, value) => value) }
+  [Symbol.iterator] () { return this.entries() }
+
+  // The same as _each, without the cost of a generator
+  forEach (fn, thisArg) {
+    const b = {}; let size = 16
+    for (;;) {
+      const keys = []; const values = []; const changes = this._changes
+      this._tree.collect(b, false, size, keys, values)
+      let i = 0
+      while (i < values.length && changes === this._changes) { fn.call(thisArg, values[i], keys[i], this); i++ }
+      const changed = changes !== this._changes
+      if (!changed && values.length < size) return
+      size = changed ? 16 : Math.min(size * 4, 1024)
+      b.$gt = keys[i - 1]
+    }
+  }
+
+  get [Symbol.toStringTag] () { return 'TreeOfBee' }
 }
 
 module.exports = { TreeOfBee }

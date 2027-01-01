@@ -166,6 +166,44 @@ class Flat {
     return x
   }
 
+  // Gives a key that is there another value
+  replace (key, value) { const x = this._seek(key, false); this.values[this.R[x * I + REF + this.found]] = value }
+
+  // Keys and values in a range, in either direction. `keys` can be null, or true to get [key, value] pairs in `values`
+  collect (b, reverse, limit, keys, values) {
+    const low = '$gt' in b ? b.$gt : b.$gte; const high = '$lte' in b ? b.$lte : b.$lt
+    if (limit <= 0 || (low !== undefined && high !== undefined && low > high)) return
+    let x, i, last, end
+    if (low !== undefined) { x = this._seek(low, '$gt' in b); i = this.found } else { x = this._edge(false); i = 0 }
+    if (high !== undefined) { last = this._seek(high, '$lte' in b); end = this.found } else { last = this._edge(true); end = this.R[last * I + N] }
+    const R = this.R
+    if (reverse) {
+      const startLeaf = x; const start = i
+      x = last; i = end
+      while (x >= 0) {
+        const stop = x === startLeaf ? start : 0
+        while (i-- > stop) {
+          if (keys === true) values.push([this._key(x, i), this.values[R[x * I + REF + i]]])
+          else { if (keys) keys.push(this._key(x, i)); values.push(this.values[R[x * I + REF + i]]) }
+          if (--limit === 0) return
+        }
+        if (x === startLeaf) return
+        x = R[x * I + PREV]; i = R[x * I + N]
+      }
+      return
+    }
+    while (x >= 0) {
+      const stop = x === last ? end : R[x * I + N]
+      for (; i < stop; i++) {
+        if (keys === true) values.push([this._key(x, i), this.values[R[x * I + REF + i]]])
+        else { if (keys) keys.push(this._key(x, i)); values.push(this.values[R[x * I + REF + i]]) }
+        if (--limit === 0) return
+      }
+      if (x === last) return
+      x = R[x * I + NEXT]; i = 0
+    }
+  }
+
   range (b, out) {
     const low = '$gt' in b ? b.$gt : b.$gte; const high = '$lte' in b ? b.$lte : b.$lt
     if (low !== undefined && high !== undefined && low > high) return out
@@ -222,18 +260,19 @@ class Flat {
 }
 
 class FlatNum extends Flat {
+  _key (x, i) { return this.K[x * F + i] }
   _leaves (keys) { for (let i = 0; i < keys.length; i++) this.K[Math.floor(i / FILL) * F + i % FILL] = keys[i] }
   _inner (nodes, _, below) { for (let i = 0; i < nodes.length; i++) for (let j = 1; j < FILL && i * FILL + j < below.length; j++) this.K[nodes[i] * F + j - 1] = below[i * FILL + j] }
   entries (keys, values) {
     for (let x = this._edge(false); x >= 0; x = this.R[x * I + NEXT]) for (let j = 0, n = this.R[x * I + N]; j < n; j++) { keys.push(this.K[x * F + j]); values.push(this.values[this.R[x * I + REF + j]]) }
   }
 
-  get (key) {
+  get (key, otherwise) {
     const K = this.K; const R = this.R
     let x = this.root
     for (let d = this.height; d > 0; d--) { let i = upTo(K, x * F, key); if (key === Infinity) i = R[x * I + N]; x = R[x * I + REF + i] }
     const i = below(K, x * F, key)
-    return i < R[x * I + N] && K[x * F + i] === key ? this.values[R[x * I + REF + i]] : undefined
+    return i < R[x * I + N] && K[x * F + i] === key ? this.values[R[x * I + REF + i]] : otherwise
   }
 
   _child (x, key) { const i = upTo(this.K, x * F, key); return key === Infinity ? this.R[x * I + N] : i } // Infinity also counts the unused places
@@ -290,6 +329,7 @@ class FlatNum extends Flat {
 
 // Strings need two things that can't be in the block of memory: the keys by number, and the separators of each node above the leaves
 class FlatStr extends Flat {
+  _key (x, i) { return this.keys[this.R[x * I + REF + i]] }
   clear () {
     this.keys = []
     this.seps = []
@@ -322,7 +362,7 @@ class FlatStr extends Flat {
     for (let x = this._edge(false); x >= 0; x = this.R[x * I + NEXT]) for (let j = 0, n = this.R[x * I + N]; j < n; j++) { const id = this.R[x * I + REF + j]; keys.push(this.keys[id]); values.push(this.values[id]) }
   }
 
-  get (key) {
+  get (key, otherwise) {
     const K = this.K; const R = this.R
     let x = this.root; let skip = R[x * I + SKIP]; let h = head(key, skip)
     for (let d = this.height; d > 0; d--) {
@@ -334,13 +374,13 @@ class FlatStr extends Flat {
     }
     const n = R[x * I + N]
     let i = below(K, x * F, h)
-    if (i >= n || K[x * F + i] !== h) return undefined
+    if (i >= n || K[x * F + i] !== h) return otherwise
     let id = R[x * I + REF + i]
     if (this.keys[id] === key) return this.values[id]
     i = this._tieBelow(x, i, key, h)
-    if (i >= n) return undefined
+    if (i >= n) return otherwise
     id = R[x * I + REF + i]
-    return this.keys[id] === key ? this.values[id] : undefined
+    return this.keys[id] === key ? this.values[id] : otherwise
   }
 
   // Above the leaves: i is after the last equal head. Compare the separators themselves to find the right place

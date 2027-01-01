@@ -48,7 +48,7 @@ function round (name, d, times) {
     if (!list.length) continue
     t.range(list[0].b, []) // `lazy` sorts here, which counts in `mix` instead
     ok = 0
-    time(phase, list.length, () => { for (const q of list) { const out = t.range(q.b, []); if (out.length === q.length && out[0] === q.first) ok++ } })
+    time(phase, list.length, () => { for (const q of list) { const out = t.range(q.b, []); if (out.length === q.length && (Array.isArray(out[0]) ? out[0][1] : out[0]) === q.first) ok++ } })
     check(ok === list.length, phase)
   }
   let at = 0; ok = 0

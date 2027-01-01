@@ -98,6 +98,7 @@ const make = (name, { compareStrings } = {}) => (name === 'map' ? map : trees[na
 // How other people would use these packages: with their own way to compare, which doesn't know all of NeDB's types
 class SortedAsIs extends SortedBtree {
   constructor () { super({ compare: undefined }); this.compare = lessThan }
+  range (b, out) { return '$gte' in b && '$lt' in b ? this.t.getRange(b.$gte, b.$lt) : super.range(b, out) } // pairs, like TreeOfBee
 }
 class Sdsl {
   constructor () { this.t = new (require('js-sdsl').OrderedMap)() }
@@ -110,7 +111,7 @@ class Sdsl {
     if (low > high || (low === high && ('$gt' in b || !('$lte' in b)))) return out // it can't stand a range that ends before it starts
     const end = '$lte' in b ? this.t.upperBound(b.$lte) : '$lt' in b ? this.t.lowerBound(b.$lt) : this.t.end()
     const it = '$gt' in b ? this.t.upperBound(b.$gt) : '$gte' in b ? this.t.lowerBound(b.$gte) : this.t.begin()
-    while (!it.equals(end)) { out.push(it.pointer[1]); it.next() }
+    while (!it.equals(end)) { const p = it.pointer; out.push([p[0], p[1]]); it.next() }
     return out
   }
 }
@@ -119,8 +120,8 @@ class Bee {
   get (key) { return this.t.get(key) }
   insert (key, value) { return this.t.insert(key, value) }
   delete (key) { return this.t.delete(key) }
-  walk (fn) { this.t.forEach(fn) }
-  range (b) { return this.t.range(b) }
+  walk (fn) { this.t.forEach(v => { fn(v) }) }
+  range (b) { const r = {}; for (const name in b) r[name.slice(1)] = b[name]; return this.t.range(r) }
 }
 
 const map = () => new JustMap()

@@ -19,7 +19,9 @@ class Growing {
   constructor (kind) { this.steps = steps[kind]; this.clear() }
   clear () { this.step = 0; this.until = untils[0]; this.tree = this.steps[0]() }
   get size () { return this.tree.size }
-  get (key) { return this.tree.get(key) }
+  get (key, otherwise) { return this.tree.get(key, otherwise) }
+  replace (key, value) { this.tree.replace(key, value) }
+  collect (b, reverse, limit, keys, values) { this.tree.collect(b, reverse, limit, keys, values) }
 
   insert (key, value) {
     if (!this.tree.insert(key, value)) return false

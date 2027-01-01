@@ -40,15 +40,21 @@
     "trees/str.js"
   ],
   "sideEffects": false,
+  "publishConfig": {
+    "access": "public",
+    "tag": "latest"
+  },
   "scripts": {
     "test": "node test-api.js && node check.js plain heads flat auto bee",
-    "test:all": "npm run build && node test-api.js && node check.js",
+    "test:package": "node scripts/test-package.js",
+    "test:all": "npm run build && npm run test:package && node test-api.js && node check.js",
     "build": "node native/build.js",
     "bench": "node bench/run.js"
   },
   "devDependencies": {
     "@seald-io/binary-search-tree": "1.0.3",
     "js-sdsl": "4.4.2",
-    "sorted-btree": "2.2.1"
+    "sorted-btree": "2.2.1",
+    "typescript": "5.9.3"
   }
 }

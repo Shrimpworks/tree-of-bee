@@ -30,14 +30,46 @@ class SplitTree {
     return t
   }
 
-  get (key) {
+  get (key, otherwise) {
     const s = slotOf(key); const t = this.slots[s]
-    return t === null ? undefined : t.get(s === 4 ? key.getTime() : key)
+    return t === null ? otherwise : t.get(s === 4 ? key.getTime() : key, otherwise)
   }
 
   insert (key, value) {
     const s = slotOf(key)
     return (this.slots[s] || this._make(s)).insert(s === 4 ? key.getTime() : key, value)
+  }
+
+  // Adds a key, or gives it another value
+  set (key, value) {
+    const s = slotOf(key); const t = this.slots[s] || this._make(s); const k = s === 4 ? key.getTime() : key
+    if (!t.insert(k, value)) t.replace(k, value)
+  }
+
+  // Keys and values in a range, in either direction, at most `limit`. `keys` can be null, or true for pairs.
+  // A date comes back as a new Date
+  collect (b, reverse, limit, keys, values) {
+    const lowName = '$gt' in b ? '$gt' : '$gte' in b ? '$gte' : null
+    const highName = '$lte' in b ? '$lte' : '$lt' in b ? '$lt' : null
+    const from = lowName ? slotOf(b[lowName]) : 0
+    const to = highName ? slotOf(b[highName]) : SLOTS - 1
+    if (from === to && from !== 4) { // nearly always
+      const t = this.slots[from]
+      if (t !== null) t.collect(b, reverse, limit, keys, values)
+      return
+    }
+    for (let j = from; j <= to; j++) {
+      const s = reverse ? from + to - j : j
+      const t = this.slots[s]
+      if (t === null) continue
+      const c = {}
+      if (lowName && s === from) c[lowName] = s === 4 ? b[lowName].getTime() : b[lowName]
+      if (highName && s === to) c[highName] = s === 4 ? b[highName].getTime() : b[highName]
+      const before = values.length
+      t.collect(c, reverse, limit - before, keys, values)
+      if (keys && s === 4) for (let i = before; i < values.length; i++) { if (keys === true) values[i][0] = new Date(values[i][0]); else keys[i] = new Date(keys[i]) }
+      if (values.length >= limit) return
+    }
   }
 
   delete (key) {

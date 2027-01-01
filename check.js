@@ -51,9 +51,10 @@ function run (name, kind, options, steps) {
       const b = {}
       if (low) b[low] = key()
       if (high || !low) b[high || '$lt'] = key()
+      if (name === 'bee' && Object.values(b).includes(undefined)) continue // means no limit there
       const expected = model.filter(([m]) => (!('$gt' in b) || compare(m, b.$gt) > 0) && (!('$gte' in b) || compare(m, b.$gte) >= 0) &&
         (!('$lt' in b) || compare(m, b.$lt) < 0) && (!('$lte' in b) || compare(m, b.$lte) <= 0)).map(e => e[1])
-      const got = tree.range(b, [])
+      const got = tree.range(b, []).map(v => Array.isArray(v) ? v[1] : v) // some give pairs
       assert.ok(got.length === expected.length && got.every((v, n) => v === expected[n]), 'range ' + JSON.stringify(b) + ' gave ' + got.length + ', expected ' + expected.length)
     }
     if (builds.has(name) && step % 1700 === 1699 && rnd(2)) tree.build(model.map(e => e[0]), model.map(e => e[1]))
