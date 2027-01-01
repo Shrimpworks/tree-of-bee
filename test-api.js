@@ -1,0 +1,28 @@
+'use strict'
+const assert = require('assert')
+const { TreeOfBee } = require('./index')
+for (const version of ['auto', 'simple', 'fast', 'big']) {
+  const t = new TreeOfBee({ version })
+  assert.strictEqual(t.insert('b', 2), true)
+  assert.strictEqual(t.insert('b', 3), false)
+  t.insert(10, 'ten'); t.insert(null, 'null'); t.insert('a', 1); t.insert(new Date(5), 'date')
+  assert.strictEqual(t.get('b'), 2)
+  assert.strictEqual(t.get(new Date(5)), 'date')
+  assert.deepStrictEqual(t.range({ $gt: 10, $lte: 'b' }), [1, 2])
+  const all = []; t.forEach(v => all.push(v))
+  assert.deepStrictEqual(all, ['null', 'ten', 1, 2, 'date'])
+  assert.strictEqual(t.delete('a'), true); assert.strictEqual(t.delete('a'), false); assert.strictEqual(t.size, 4)
+  const f = TreeOfBee.from([[3, 'c'], [1, 'a'], ['x', 'd'], [2, 'b']], { version })
+  assert.deepStrictEqual(f.range({ $gte: 1 }), ['a', 'b', 'c', 'd'])
+  assert.throws(() => TreeOfBee.from([[1, 'a'], [2, 'b'], [1, 'c']], { version }), /twice/)
+  assert.strictEqual(TreeOfBee.from([], { version }).size, 0)
+  t.clear(); assert.strictEqual(t.size, 0)
+  const back = TreeOfBee.from([['a', 1], ['b', 2]], { version, compareStrings: (a, b) => a < b ? 1 : a > b ? -1 : 0 })
+  assert.deepStrictEqual(back.range({}), [2, 1])
+}
+assert.throws(() => new TreeOfBee({ version: 'bigger' }), /no version/)
+// Switching by itself
+const t = new TreeOfBee()
+for (let i = 0; i < 120000; i++) t.insert(i * 7 % 120011, i)
+for (let i = 0; i < 120000; i++) assert.strictEqual(t.get(i * 7 % 120011), i)
+console.log('The public API works')

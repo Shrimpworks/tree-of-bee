@@ -11,6 +11,7 @@ const CAP = 31
 const N = 62; const SKIP = 63; const REF = 64; const NEXT = 96; const PREV = 97
 const { head } = require('./str')
 const WORTH = 3
+const FILL = 24 // keys per node when building in one go
 
 // How many keys are below `key` (or not above it, for upTo)? Two ways to write the same thing
 const jump = {
@@ -181,6 +182,39 @@ class Flat {
     }
   }
 
+  // Replaces everything by sorted keys without doubles, see plain.js
+  build (keys, values) {
+    this.clear()
+    const n = keys.length
+    if (!n) return
+    this.used = 0
+    this._room(Math.ceil(n / FILL * 1.1) + 8)
+    this.size = n
+    this.values = values.slice()
+    let level = []; let firsts = []
+    for (let at = 0; at < n; at += FILL) {
+      const x = this._node(); const r = x * I; const c = Math.min(FILL, n - at)
+      for (let j = 0; j < c; j++) this.R[r + REF + j] = at + j
+      this.R[r + N] = c
+      if (x > 0) { this.R[r + PREV] = x - 1; this.R[(x - 1) * I + NEXT] = x }
+      level.push(x); firsts.push(keys[at])
+    }
+    this._leaves(keys, level, firsts)
+    while (level.length > 1) {
+      const up = []; const upFirsts = []
+      for (let at = 0; at < level.length; at += FILL) {
+        const x = this._node(); const c = Math.min(FILL, level.length - at)
+        for (let j = 0; j < c; j++) this.R[x * I + REF + j] = level[at + j]
+        this.R[x * I + N] = c - 1
+        up.push(x); upFirsts.push(firsts[at])
+      }
+      this._inner(up, upFirsts, firsts)
+      level = up; firsts = upFirsts
+      this.height++
+    }
+    this.root = level[0]
+  }
+
   walk (fn) {
     const R = this.R; const values = this.values
     for (let x = this._edge(false); x >= 0; x = R[x * I + NEXT]) for (let r = x * I + REF, end = r + R[x * I + N]; r < end; r++) fn(values[R[r]])
@@ -188,6 +222,12 @@ class Flat {
 }
 
 class FlatNum extends Flat {
+  _leaves (keys) { for (let i = 0; i < keys.length; i++) this.K[Math.floor(i / FILL) * F + i % FILL] = keys[i] }
+  _inner (nodes, _, below) { for (let i = 0; i < nodes.length; i++) for (let j = 1; j < FILL && i * FILL + j < below.length; j++) this.K[nodes[i] * F + j - 1] = below[i * FILL + j] }
+  entries (keys, values) {
+    for (let x = this._edge(false); x >= 0; x = this.R[x * I + NEXT]) for (let j = 0, n = this.R[x * I + N]; j < n; j++) { keys.push(this.K[x * F + j]); values.push(this.values[this.R[x * I + REF + j]]) }
+  }
+
   get (key) {
     const K = this.K; const R = this.R
     let x = this.root
@@ -255,6 +295,31 @@ class FlatStr extends Flat {
     this.seps = []
     this.prefix = ''
     super.clear()
+  }
+
+  _leaves (keys, nodes, firsts) {
+    this.keys = keys.slice()
+    this.prefix = keys[0].slice(0, shared(keys[0], keys[keys.length - 1]))
+    for (let i = 0; i < nodes.length; i++) this._heads(nodes, firsts, i, keys, i * FILL)
+  }
+
+  _inner (nodes, firsts, below) {
+    for (let i = 0; i < nodes.length; i++) {
+      this.seps[nodes[i]] = below.slice(i * FILL + 1, (i + 1) * FILL)
+      this._heads(nodes, firsts, i, below, i * FILL + 1)
+    }
+  }
+
+  // The separators around a node are the first key under it and the first key under the next one
+  _heads (nodes, firsts, i, keys, from) {
+    const own = this.prefix.length; const r = nodes[i] * I
+    const max = i === 0 || i === nodes.length - 1 ? own : shared(firsts[i], firsts[i + 1])
+    const skip = this.R[r + SKIP] = max - own < WORTH ? own : max
+    for (let j = 0, n = this.R[r + N]; j < n; j++) this.K[nodes[i] * F + j] = head(keys[from + j], skip)
+  }
+
+  entries (keys, values) {
+    for (let x = this._edge(false); x >= 0; x = this.R[x * I + NEXT]) for (let j = 0, n = this.R[x * I + N]; j < n; j++) { const id = this.R[x * I + REF + j]; keys.push(this.keys[id]); values.push(this.values[id]) }
   }
 
   get (key) {

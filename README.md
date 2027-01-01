@@ -1,4 +1,37 @@
-# How fast can a sorted tree for JavaScript get?
+# Tree of Bee
+
+**A B-tree that grows up with your data.** It keeps keys sorted, starts out simple while it is small, and turns into a faster kind of tree by itself as it grows. Plain JavaScript, nothing to compile.
+
+Early days: not published, and only measured in Node.
+
+```js
+const { TreeOfBee } = require('./index')
+
+const bees = new TreeOfBee()
+bees.insert('maya', { job: 'scout' })   // true. false if the key is already there
+bees.insert('willy', { job: 'napping' })
+bees.get('maya')                        // { job: 'scout' }
+bees.range({ $gte: 'm', $lt: 'n' })     // all values in between, in order
+bees.forEach(bee => console.log(bee))   // everything, in order
+bees.delete('willy')                    // true
+
+TreeOfBee.from([['b', 2], ['a', 1]])    // from many pairs at once
+new TreeOfBee({ version: 'big' })       // choose a version yourself
+```
+
+| Version | `auto` uses it | Inside |
+|---|---|---|
+| `simple` | up to 500 keys of a type | ordinary arrays |
+| `fast` | up to 100,000 | key starts kept as numbers |
+| `big` | above that | everything in one block of memory |
+
+Numbers and text each have a tree of their own, and dates count separately too. So each switches when it is big enough.
+
+**What does switching cost?** One pause, of about 0.3 ms at 500 keys and 10 to 15 ms at 100,000 (up to 19 ms seen). It never switches back, unless the tree becomes empty. Once it has switched, `auto` is about as fast as the version it uses. Inserting 100,000 ids takes some 20% longer in total than with `big` from the start.
+
+---
+
+# The research: how fast can a sorted tree for JavaScript get?
 
 Experiments with sorted trees (B+trees), for fun and learning. It started as a question about [NeDB](https://github.com/dills122/nedb), an embedded JavaScript database, whose indexes are sorted trees.
 
@@ -28,7 +61,7 @@ Nanoseconds per operation, lower is better. All of these are complete trees: the
 | `avl` | 4,323 | 3,690 | 5,846 | 5,043 |
 | `sorted` | 2,035 | 2,274 | 2,810 | 2,731 |
 | `plain` | 1,228 | 1,660 | 1,791 | 1,924 |
-| `heads` | 723 | 1,029 | 1,145 | 3,013 (slow every time, [not explained yet](docs/plan.md)) |
+| `heads` | 723 | 1,029 | 1,145 | 3,013 (includes one memory cleanup, see below) |
 | `flat` | 496 | 777 | 978 | 816 |
 | `wasm` | 632 | 867 | 791 | 903 |
 | `native` | 463 | 843 | 830 | 864 |
@@ -57,6 +90,25 @@ These come from another run than the tables above, so they differ a little.
 - **A `Map` next to the tree** (`heads+map`). Exact lookups of ids go from 384 to 236. Inserts get about a third slower, and it takes some 36 bytes more per key.
 - **Counting instead of halving, with SIMD**, in WebAssembly with number keys. SIMD compares several numbers at once. Lookup: 277 to 190. With ids there was no clear gain from SIMD.
 
+- **Building in one go** from sorted keys. A million ids: 65 ms instead of 179 for `flat`, 38 instead of 223 for `plain`. `heads` gains almost nothing with ids.
+
+## Memory cleanup
+
+JavaScript stops now and then to clean up memory. With a million keys that showed up as a slow app-like mix for `heads`: one cleanup of 118 ms, spread over 100,000 operations. A library can't start or prevent a cleanup. It can only leave less to look through.
+
+Full cleanup with a million documents in memory, in ms, two runs:
+
+| Tree with ids | Cleanup |
+|---|---:|
+| none, only the documents | 46 to 52 |
+| `avl`: NeDB today | 187 to 192 |
+| `sorted-btree` | 60 to 66 |
+| `plain` | 56 to 60 |
+| `heads` | 56 to 58 |
+| `flat` | 47 to 49 |
+
+So the documents are most of it, and a tree with many keys per node hardly adds anything. With number keys the differences between our versions were too small to tell apart.
+
 ## What didn't help
 
 - **Sending 1,024 keys per WebAssembly call.** Only about 10% faster. The crossing costs just 7 ns. Copying an id costs 50 of the 281 ns, and the rest is the search itself.
@@ -82,6 +134,7 @@ Two attempts to fix those long shared beginnings in `heads`, both removed again:
 
 - `trees/`: the trees. `index.js` lists them all
 - `native/`: the C version, for WebAssembly and Node
+- `index.js`: what you use. `test-api.js` tests it
 - `compare.js`: NeDB's order of keys, which all trees follow
 - `check.js`: compares every answer of every tree with a plain sorted array
 - `bench/`: the benchmark. `measured/`: its results

@@ -9,6 +9,7 @@ const { NumTree } = require('./num')
 const { StrTree } = require('./str')
 const { SplitTree } = require('./split')
 const { FlatNum, FlatStr } = require('./flat')
+const { Growing } = require('./auto')
 const { LazyList, WithMap } = require('./lazy')
 const { WasmNum, WasmStr, NativeTree } = require('./compiled')
 
@@ -68,6 +69,7 @@ const trees = {
   heads: split(() => new NumTree(), () => new StrTree()),
   'heads+map': split(() => new WithMap(new NumTree()), () => new WithMap(new StrTree())),
   flat: split(() => new FlatNum(), () => new FlatStr()),
+  auto: split(() => new Growing('numbers'), () => new Growing('strings')),
   copies: split(() => plainCopy('numbers'), () => plainCopy('strings')),
   lazy: split(() => new LazyList(), () => new LazyList()),
   wasm: compiled(''),

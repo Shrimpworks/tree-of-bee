@@ -1,26 +1,29 @@
 # Plan
 
-Plain JavaScript first. The idea is to offer a choice, because no version wins everywhere. Whether these become separate versions or one that chooses for itself depends on what we measure.
+Plain JavaScript first. No version wins everywhere, so `auto` picks one by the number of keys, and you can choose one yourself.
 
 | Version | For | Now |
 |---|---|---|
-| Simple | Up to a few hundred keys, long keys with shared beginnings, least memory and least code | `plain` |
-| Fast | About a thousand keys to a hundred thousand | `heads` |
-| Big | From about a hundred thousand keys. Clearly better at a million | `flat` |
-| Any of them with a `Map` | Mostly exact lookups, memory to spare | `heads+map` |
+| Simple | Up to a few hundred keys, long keys with shared beginnings, least memory and least code | `simple` (`plain` in the benchmark) |
+| Fast | About a thousand keys to a hundred thousand | `fast` (`heads`) |
+| Big | From about a hundred thousand keys. Clearly better at a million | `big` (`flat`) |
+| Any of them with a `Map` | Mostly exact lookups, memory to spare | Only in the benchmark (`heads+map`) |
 
 ## Done
 
 - Found from which size each version wins: see the table in the [README](../README.md)
 - Tried two fixes for long shared beginnings. Neither helped
+- Found out why `heads` looked slow with a million keys: one memory cleanup during the measurement
+- Building from sorted keys in one go
+- One small API, and switching by itself
+- A name: `tree-of-bee` was free on npm in January 2027
 
 ## Next
 
-1. Find out why `heads` is slow in the app-like mix with a million numbers or ids. `flat` takes 650 to 750 ns there, `heads` more than 2,000.
-2. Build from sorted keys in one go, for opening a database.
-3. Measure in browsers: Chromium, Firefox and Safari's engine.
-4. One small API for all versions. Decide then whether a tree can switch by itself as it grows, or the user picks.
-5. Decide on a name and whether to publish.
+1. Measure in browsers: Chromium, Firefox and Safari's engine. The sizes at which `auto` switches come from Node.
+2. Let `auto` stay with `simple` for long keys with shared beginnings, if that can be seen cheaply.
+3. Several values per key, which NeDB needs for indexes that aren't unique.
+4. Types for TypeScript, a license, and then decide about publishing.
 
 ## Later, maybe
 

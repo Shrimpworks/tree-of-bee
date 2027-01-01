@@ -1,10 +1,11 @@
 {
-  "name": "sorted-trees",
+  "name": "tree-of-bee",
   "private": true,
-  "description": "Fast sorted trees (B+trees) for JavaScript: experiments, benchmarks and research",
+  "description": "A B-tree that grows up with your data. Fast sorted trees for JavaScript",
+  "main": "index.js",
   "scripts": {
     "build": "node native/build.js",
-    "test": "node check.js",
+    "test": "node test-api.js && node check.js",
     "bench": "node bench/run.js"
   },
   "dependencies": {

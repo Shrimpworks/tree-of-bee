@@ -20,6 +20,8 @@ const kinds = {
   mixed: () => [() => undefined, () => null, number, shared, odd, () => rnd(2) === 1, () => new Date(rnd(300)), () => [rnd(9), text('ab', 2)], () => ({ a: rnd(20) })][rnd(9)]()
 }
 
+const builds = new Set(['plain', 'heads', 'flat', 'auto'])
+
 function run (name, kind, options, steps) {
   const key = kinds[kind]
   const compare = options ? (a, b) => compareThings(a, b, options.compareStrings) : (a, b) => compareThings(a, b)
@@ -52,6 +54,7 @@ function run (name, kind, options, steps) {
       const got = tree.range(b, [])
       assert.ok(got.length === expected.length && got.every((v, n) => v === expected[n]), 'range ' + JSON.stringify(b) + ' gave ' + got.length + ', expected ' + expected.length)
     }
+    if (builds.has(name) && step % 1700 === 1699 && rnd(2)) tree.build(model.map(e => e[0]), model.map(e => e[1]))
     if (step % 500 === 0) {
       const all = []
       tree.walk(v => all.push(v))
@@ -61,9 +64,31 @@ function run (name, kind, options, steps) {
   if (tree.destroy) tree.destroy()
 }
 
+// Building in one go: sizes around a full node and a full level, and one big enough for a few levels
+function runBuild (name) {
+  const { data } = require('./bench/data')
+  for (const kind of ['num', 'id', 'path', 'mixed']) {
+    for (const n of [0, 1, 2, 23, 24, 25, 31, 32, 33, 575, 576, 577, 601, 14000, 40000]) {
+      const { keys, others } = data(kind, n, 7)
+      const sorted = keys.slice().sort(compareThings); const tree = make(name)
+      tree.insert('old', 1)
+      tree.build(sorted, sorted)
+      for (const k of keys) assert.strictEqual(tree.get(k), k, 'get after build')
+      for (const k of others) { assert.strictEqual(tree.get(k), undefined, 'miss after build'); assert.ok(tree.insert(k, k), 'insert after build') }
+      for (let i = 0; i < n; i += 2) assert.ok(tree.delete(keys[i]), 'delete after build')
+      const left = keys.filter((_, i) => i % 2).concat(others).sort(compareThings)
+      const all = []
+      tree.walk(v => all.push(v))
+      assert.ok(all.length === left.length && all.every((v, i) => v === left[i]), 'walk after build ' + kind + ' ' + n)
+      if (n > 1) assert.strictEqual(tree.range({ $gte: left[n >> 2], $lt: left[n >> 1] }, []).length, (n >> 1) - (n >> 2), 'range after build')
+    }
+  }
+}
+
 const names = process.argv[2] ? process.argv.slice(2) : [...Object.keys(trees), ...Object.keys(variants)]
 let bad = 0
 for (const name of names) {
+  if (builds.has(name)) try { runBuild(name) } catch (e) { bad++; console.log('FAILED', name, '/ build -', e.message.slice(0, 200), (e.stack.split('\n').find(l => /trees\//.test(l)) || '').trim()) }
   for (const kind of Object.keys(kinds)) {
     if (name === 'sorted<' && kind === 'mixed') continue
     for (const options of kind === 'numbers' || name === 'sorted<' ? [undefined] : [undefined, { compareStrings: (a, b) => { a = a.toLowerCase(); b = b.toLowerCase(); return a < b ? 1 : a > b ? -1 : 0 } }]) {

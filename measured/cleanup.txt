@@ -1,0 +1,2 @@
+id, full cleanup in ms: no tree 49, avl 192, sorted 66, plain 60, heads 58, flat 49, wasm 51, no tree 46
+num, full cleanup in ms: no tree 42, avl 224, sorted 85, plain 75, heads 68, flat 81, wasm 81, no tree 66

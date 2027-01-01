@@ -61,6 +61,19 @@ class SplitTree {
     return out
   }
 
+  // Replaces everything by sorted keys without doubles
+  build (keys, values) {
+    this.slots.fill(null)
+    for (let from = 0; from < keys.length;) {
+      const s = slotOf(keys[from])
+      let to = from + 1
+      while (to < keys.length && slotOf(keys[to]) === s) to++
+      const part = keys.slice(from, to)
+      this._make(s).build(s === 4 ? part.map(k => k.getTime()) : part, values.slice(from, to))
+      from = to
+    }
+  }
+
   walk (fn) { for (const t of this.slots) if (t) t.walk(fn) }
   extraBytes () { return this.slots.reduce((n, t) => n + (t && t.extraBytes ? t.extraBytes() : 0), 0) }
   destroy () { for (const t of this.slots) if (t && t.destroy) t.destroy() }

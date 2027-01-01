@@ -2,6 +2,7 @@
 // B+tree for numbers only. All keys sit in one typed array: node number b owns places b to b + CAP.
 // Used as a part of trees/split.js, which sends every key type to a tree that suits it
 const { scan, walk, CAP } = require('./plain')
+const FILL = CAP - (CAP >> 2)
 
 class Node {
   constructor (base, leaf) {
@@ -27,7 +28,7 @@ class NumTree {
 
   _node (leaf) {
     if (this.free.length) return new Node(this.free.pop(), leaf)
-    if (this.used === this.pool.length) { const old = this.pool; this.pool = new Float64Array(old.length * 2); this.pool.set(old) }
+    if (this.used + CAP > this.pool.length) { const old = this.pool; this.pool = new Float64Array(old.length * 2); this.pool.set(old) }
     const x = new Node(this.used, leaf)
     this.used += CAP
     return x
@@ -131,6 +132,43 @@ class NumTree {
     while (!x.leaf) x = x.refs[upper(pool, x.base, x.n, key)]
     return { leaf: x, i: above ? upper(pool, x.base, x.n, key) : lower(pool, x.base, x.n, key) }
   }
+
+  entries (keys, values) {
+    let x = this.root
+    while (!x.leaf) x = x.refs[0]
+    for (; x; x = x.next) for (let i = 0; i < x.n; i++) { keys.push(this.pool[x.base + i]); values.push(x.refs[i]) }
+  }
+
+  // Replaces everything by sorted keys without doubles, see plain.js
+  build (keys, values) {
+    this.clear()
+    if (!keys.length) return
+    this._room(Math.ceil(keys.length / FILL * 1.1) + 8)
+    this.size = keys.length
+    let level = []; let firsts = []; let before = null
+    for (let at = 0; at < keys.length; at += FILL) {
+      const x = at ? this._node(true) : this.root
+      x.n = Math.min(FILL, keys.length - at)
+      for (let j = 0; j < x.n; j++) { this.pool[x.base + j] = keys[at + j]; x.refs[j] = values[at + j] }
+      if (before) { before.next = x; x.prev = before }
+      before = x
+      level.push(x); firsts.push(keys[at])
+    }
+    while (level.length > 1) {
+      const up = []; const upFirsts = []
+      for (let at = 0; at < level.length; at += FILL) {
+        const x = this._node(false); const c = Math.min(FILL, level.length - at)
+        x.n = c - 1
+        for (let j = 0; j < c; j++) { x.refs[j] = level[at + j]; if (j) this.pool[x.base + j - 1] = firsts[at + j] }
+        up.push(x); upFirsts.push(firsts[at])
+      }
+      level = up; firsts = upFirsts
+    }
+    this.root = level[0]
+  }
+
+  // Makes the block big enough for this many nodes at once, instead of doubling it time after time
+  _room (nodes) { if (nodes * CAP > this.pool.length) { const old = this.pool; this.pool = new Float64Array(nodes * CAP); this.pool.set(old) } }
 
   range (b, out) { return scan(this, b, out) }
   walk (fn) { walk(this, fn) }

@@ -7,6 +7,7 @@
 // Used as a part of trees/split.js
 const { scan, walk, CAP } = require('./plain')
 const WORTH = 3 // only skip more characters if it is at least this many: another skip means computing another head
+const FILL = CAP - (CAP >> 2)
 
 // Never puts two keys in the wrong order. They can be equal for different keys, and then the strings decide.
 // Characters from 255 up don't fit in a byte: they all count as 255, and whatever follows is left out
@@ -61,7 +62,7 @@ class StrTree {
 
   _node (leaf) {
     if (this.free.length) return new Node(this.free.pop(), leaf)
-    if (this.used === this.pool.length) { const old = this.pool; this.pool = new Float64Array(old.length * 2); this.pool.set(old) }
+    if (this.used + CAP > this.pool.length) { const old = this.pool; this.pool = new Float64Array(old.length * 2); this.pool.set(old) }
     const x = new Node(this.used, leaf)
     this.used += CAP
     return x
@@ -228,6 +229,54 @@ class StrTree {
       if (x.skip !== skip) { skip = x.skip; h = head(key, skip) }
     }
     return { leaf: x, i: above ? upper(pool, x, key, h) : lower(pool, x, key, h) }
+  }
+
+  entries (keys, values) {
+    let x = this.root
+    while (!x.leaf) x = x.refs[0]
+    for (; x; x = x.next) for (let i = 0; i < x.n; i++) { keys.push(x.keys[i]); values.push(x.refs[i]) }
+  }
+
+  // Replaces everything by sorted keys without doubles, see plain.js
+  build (keys, values) {
+    this.clear()
+    if (!keys.length) return
+    const nodes = Math.ceil(keys.length / FILL * 1.1) + 8
+    if (nodes * CAP > this.pool.length) this.pool = new Float64Array(nodes * CAP)
+    this.size = keys.length
+    this.prefix = shared(keys[0], keys[keys.length - 1]) === keys[0].length ? keys[0] : keys[0].slice(0, shared(keys[0], keys[keys.length - 1]))
+    let level = []; let firsts = []; let before = null
+    for (let at = 0; at < keys.length; at += FILL) {
+      const x = at ? this._node(true) : this.root
+      x.n = Math.min(FILL, keys.length - at)
+      for (let j = 0; j < x.n; j++) { x.keys[j] = keys[at + j]; x.refs[j] = values[at + j] }
+      if (before) { before.next = x; x.prev = before }
+      before = x
+      level.push(x); firsts.push(keys[at])
+    }
+    this._heads(level, firsts)
+    while (level.length > 1) {
+      const up = []; const upFirsts = []
+      for (let at = 0; at < level.length; at += FILL) {
+        const x = this._node(false); const c = Math.min(FILL, level.length - at)
+        x.n = c - 1
+        for (let j = 0; j < c; j++) { x.refs[j] = level[at + j]; if (j) x.keys[j - 1] = firsts[at + j] }
+        up.push(x); upFirsts.push(firsts[at])
+      }
+      level = up; firsts = upFirsts
+      this._heads(level, firsts)
+    }
+    this.root = level[0]
+  }
+
+  // The separators around a node are the first key under it and the first key under the next one
+  _heads (level, firsts) {
+    for (let i = 0; i < level.length; i++) {
+      const x = level[i]; const own = this.prefix.length
+      const max = i === 0 || i === level.length - 1 ? own : shared(firsts[i], firsts[i + 1])
+      x.skip = max - own < WORTH ? own : max
+      for (let j = 0; j < x.n; j++) this.pool[x.base + j] = head(x.keys[j], x.skip)
+    }
   }
 
   range (b, out) { return scan(this, b, out) }

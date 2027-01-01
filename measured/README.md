@@ -448,3 +448,126 @@ only sort the keys, comparing with <                               360 ns per ke
 only sort the keys, in a Float64Array                               95 ns per key
 insert sorted keys, 1,024 per call                                  67 ns per key
 ```
+
+## With `auto`
+
+**id, 100 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 795 | 408 | 389 | 300 | 989 | 1,172 | – | 88 | 865 | 37 |
+| heads | 1,321 | 767 | 446 | 332 | 1,304 | 1,375 | – | 118 | 1,015 | 63 |
+| flat | 1,390 | 1,086 | 410 | 275 | 1,176 | 1,641 | – | 116 | 1,239 | 69 |
+| auto | 987 | 662 | 463 | 361 | 1,148 | 1,352 | – | 117 | 1,097 | 40 |
+
+**num, 100 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 806 | 395 | 344 | 275 | 973 | 1,135 | – | 95 | 764 | 37 |
+| heads | 867 | 517 | 258 | 203 | 822 | 1,099 | – | 108 | 757 | 47 |
+| flat | 1,149 | 810 | 300 | 215 | 913 | 1,116 | – | 120 | 975 | 53 |
+| auto | 1,003 | 627 | 434 | 352 | 1,117 | 1,348 | – | 118 | 1,037 | 39 |
+
+**id, 1,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 451 | 226 | 282 | 246 | 523 | 709 | – | 50 | 462 | 34 |
+| heads | 477 | 226 | 211 | 159 | 443 | 623 | – | 40 | 441 | 52 |
+| flat | 528 | 342 | 241 | 175 | 507 | 722 | – | 24 | 397 | 49 |
+| auto | 774 | 438 | 222 | 168 | 532 | 667 | – | 41 | 421 | 52 |
+
+**num, 1,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 408 | 183 | 240 | 206 | 486 | 639 | – | 43 | 398 | 32 |
+| heads | 303 | 122 | 182 | 138 | 293 | 491 | – | 27 | 281 | 35 |
+| flat | 406 | 217 | 190 | 145 | 391 | 435 | – | 22 | 301 | 38 |
+| auto | 547 | 289 | 180 | 141 | 281 | 448 | – | 23 | 271 | 34 |
+
+**id, 30,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 524 | 263 | 420 | 357 | 671 | 943 | 10,537 | 42 | 586 | 32 |
+| heads | 578 | 333 | 342 | 194 | 667 | 843 | 18,739 | 41 | 572 | 51 |
+| flat | 491 | 373 | 331 | 179 | 625 | 871 | 12,671 | 42 | 640 | 47 |
+| auto | 700 | 196 | 361 | 197 | 692 | 887 | 18,493 | 45 | 455 | 50 |
+
+**num, 30,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 478 | 228 | 358 | 297 | 586 | 770 | 17,325 | 47 | 554 | 32 |
+| heads | 371 | 75 | 243 | 188 | 439 | 731 | 21,155 | 43 | 342 | 35 |
+| flat | 387 | 264 | 232 | 165 | 394 | 614 | 14,409 | 43 | 472 | 37 |
+| auto | 458 | 171 | 313 | 198 | 473 | 786 | 21,060 | 48 | 351 | 35 |
+
+**id, 100,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 537 | 214 | 634 | 492 | 734 | 1,206 | 17,046 | 40 | 725 | 32 |
+| heads | 439 | 198 | 429 | 239 | 623 | 1,042 | 20,458 | 43 | 523 | 54 |
+| flat | 395 | 256 | 372 | 189 | 523 | 1,013 | 16,449 | 47 | 496 | 53 |
+| auto | 482 | 222 | 450 | 243 | 639 | 1,153 | 16,590 | 49 | 602 | 53 |
+
+**num, 100,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 465 | 170 | 506 | 402 | 680 | 1,039 | 31,743 | 46 | 598 | 32 |
+| heads | 321 | 141 | 284 | 214 | 447 | 823 | 33,984 | 36 | 453 | 39 |
+| flat | 306 | 187 | 289 | 176 | 359 | 745 | 30,318 | 49 | 389 | 42 |
+| auto | 349 | 157 | 292 | 221 | 465 | 975 | 34,089 | 40 | 498 | 38 |
+
+**id, 300,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 708 | 205 | 1,000 | 744 | 993 | 1,703 | 24,535 | 43 | 1,062 | 32 |
+| heads | 441 | 153 | 576 | 286 | 672 | 1,601 | 16,858 | 44 | 745 | 46 |
+| flat | 419 | 205 | 551 | 226 | 771 | 1,582 | 17,081 | 44 | 620 | 44 |
+| auto | 533 | 267 | 480 | 216 | 643 | 1,498 | 16,840 | 40 | 571 | 44 |
+
+**num, 300,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 564 | 155 | 739 | 653 | 758 | 1,347 | 22,525 | 41 | 933 | 32 |
+| heads | 334 | 108 | 395 | 293 | 419 | 1,552 | 15,646 | 42 | 695 | 32 |
+| flat | 301 | 139 | 401 | 210 | 369 | 1,784 | 36,414 | 47 | 520 | 32 |
+| auto | 394 | 189 | 329 | 234 | 372 | 969 | 34,721 | 45 | 557 | 34 |
+
+## Switching, and building in one go
+
+```
+num
+  the insert that switches, at key 501: 0.17 ms, longest 0.43 ms
+  the insert that switches, at key 100,001: 9.38 ms, longest 11.86 ms
+  100,000 sorted keys, one by one -> in one go: plain 11 -> 7 ms, heads 7 -> 4 ms, flat 11 -> 4 ms
+  1,000,000 sorted keys, one by one -> in one go: plain 84 -> 46 ms, heads 73 -> 50 ms, flat 109 -> 18 ms
+
+id
+  the insert that switches, at key 501: 0.36 ms, longest 0.84 ms
+  the insert that switches, at key 100,001: 12.90 ms, longest 18.41 ms
+  100,000 sorted keys, one by one -> in one go: plain 22 -> 7 ms, heads 20 -> 15 ms, flat 17 -> 4 ms
+  1,000,000 sorted keys, one by one -> in one go: plain 223 -> 38 ms, heads 138 -> 131 ms, flat 179 -> 65 ms
+
+path
+  the insert that switches, at key 501: 0.21 ms, longest 0.26 ms
+  the insert that switches, at key 100,001: 14.98 ms, longest 19.04 ms
+  100,000 sorted keys, one by one -> in one go: plain 30 -> 7 ms, heads 35 -> 17 ms, flat 33 -> 5 ms
+  1,000,000 sorted keys, one by one -> in one go: plain 296 -> 38 ms, heads 317 -> 157 ms, flat 507 -> 95 ms
+```
+
+## Full memory cleanup with a million documents
+
+Second of two runs. The last `no tree` shows how much the measurement itself drifts.
+
+```
+id, full cleanup in ms: no tree 49, avl 192, sorted 66, plain 60, heads 58, flat 49, wasm 51, no tree 46
+num, full cleanup in ms: no tree 42, avl 224, sorted 85, plain 75, heads 68, flat 81, wasm 81, no tree 66
+```

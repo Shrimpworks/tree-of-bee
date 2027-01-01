@@ -1,0 +1,18 @@
+
+num
+  the insert that switches, at key 501: 0.17 ms, longest 0.43 ms
+  the insert that switches, at key 100,001: 9.38 ms, longest 11.86 ms
+  100,000 sorted keys, one by one -> in one go: plain 11 -> 7 ms, heads 7 -> 4 ms, flat 11 -> 4 ms
+  1,000,000 sorted keys, one by one -> in one go: plain 84 -> 46 ms, heads 73 -> 50 ms, flat 109 -> 18 ms
+
+id
+  the insert that switches, at key 501: 0.36 ms, longest 0.84 ms
+  the insert that switches, at key 100,001: 12.90 ms, longest 18.41 ms
+  100,000 sorted keys, one by one -> in one go: plain 22 -> 7 ms, heads 20 -> 15 ms, flat 17 -> 4 ms
+  1,000,000 sorted keys, one by one -> in one go: plain 223 -> 38 ms, heads 138 -> 131 ms, flat 179 -> 65 ms
+
+path
+  the insert that switches, at key 501: 0.21 ms, longest 0.26 ms
+  the insert that switches, at key 100,001: 14.98 ms, longest 19.04 ms
+  100,000 sorted keys, one by one -> in one go: plain 30 -> 7 ms, heads 35 -> 17 ms, flat 33 -> 5 ms
+  1,000,000 sorted keys, one by one -> in one go: plain 296 -> 38 ms, heads 317 -> 157 ms, flat 507 -> 95 ms

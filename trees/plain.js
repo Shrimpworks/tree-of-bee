@@ -173,9 +173,19 @@ class PlainTree {
   range (b, out) { return scan(this, b, out) }
   walk (fn) { walk(this, fn) }
 
-  // Sorted keys, no doubles
+  // Adds all keys and values to two lists, in order
+  entries (keys, values) {
+    let x = this.root
+    while (!x.leaf) x = x.refs[0]
+    for (; x; x = x.next) for (let i = 0; i < x.n; i++) { keys.push(x.keys[i]); values.push(x.refs[i]) }
+  }
+
+  // Replaces everything. The keys have to be sorted already, without doubles.
+  // Nodes are filled for three quarters, so the first inserts afterwards don't all have to split one
   build (keys, values) {
     this.clear()
+    if (!keys.length) return
+    const FILL = CAP - (CAP >> 2)
     const first = keys[0]; const last = keys[keys.length - 1]
     const t = typeof first
     // Sorted by type first, so if both ends have the same type everything in between does too
@@ -183,9 +193,9 @@ class PlainTree {
     this.size = keys.length
     let level = []; let seps = []
     let before = null
-    for (let at = 0; at < keys.length; at += CAP) {
+    for (let at = 0; at < keys.length; at += FILL) {
       const x = new Node(true)
-      x.n = Math.min(CAP, keys.length - at)
+      x.n = Math.min(FILL, keys.length - at)
       for (let j = 0; j < x.n; j++) { x.keys[j] = keys[at + j]; x.refs[j] = values[at + j] }
       if (before) { before.next = x; x.prev = before }
       before = x
@@ -193,9 +203,9 @@ class PlainTree {
     }
     while (level.length > 1) {
       const up = []; const upSeps = []
-      for (let at = 0; at < level.length; at += CAP + 1) {
+      for (let at = 0; at < level.length; at += FILL) {
         const x = new Node(false)
-        const c = Math.min(CAP + 1, level.length - at)
+        const c = Math.min(FILL, level.length - at)
         x.n = c - 1
         for (let j = 0; j < c; j++) { x.refs[j] = level[at + j]; if (j) x.keys[j - 1] = seps[at + j] }
         up.push(x); upSeps.push(seps[at])
