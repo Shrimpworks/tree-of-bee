@@ -11,7 +11,7 @@ You use it like a `Map`, but it can also give you everything between two keys, t
 
 - **You already know it.** `get`, `set`, `has`, `delete`, `size` and loops work like in a `Map`
 - **Tunes itself.** Starts small and simple, and changes into a faster kind of tree as you add more
-- **Just JavaScript.** No dependencies, nothing to compile, under 10 kB minified and gzipped
+- **Just JavaScript.** No dependencies, nothing to compile, about 11 kB minified and gzipped
 - **Any kind of key.** Numbers, text, dates, arrays, even mixed in one tree
 - **Typed.** TypeScript types are included
 
