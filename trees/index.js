@@ -55,7 +55,7 @@ class JustMap {
 const fs = require('fs'); const path = require('path')
 const copies = {}
 function plainCopy (type) {
-  if (!copies[type]) { const m = { exports: {} }; new Function('module', 'require', 'process', fs.readFileSync(path.join(__dirname, 'plain.js'), 'utf8') + '\n//' + type)(m, require, process); copies[type] = m.exports.PlainTree } // eslint-disable-line no-new-func
+  if (!copies[type]) { const m = { exports: {} }; new Function('module', 'require', fs.readFileSync(path.join(__dirname, 'plain.js'), 'utf8') + '\n//' + type)(m, require); copies[type] = m.exports.PlainTree } // eslint-disable-line no-new-func
   return new copies[type]({ compare: lessThan })
 }
 
@@ -77,6 +77,9 @@ const trees = {
 }
 // To see where the time goes. `sorted<` can only hold one type of key
 const variants = {
+  bee: () => new Bee(),
+  'sorted-as-is': () => new SortedAsIs(),
+  sdsl: () => new Sdsl(),
   'sorted<': o => new SortedBtree({ compare: lessThan }),
   'wasm-simd': compiled('-simd'),
   'wasm-count': compiled('-count'),
@@ -92,6 +95,34 @@ const make = (name, { compareStrings } = {}) => (name === 'map' ? map : trees[na
   compare: compareStrings ? (a, b) => compareThings(a, b, compareStrings) : (a, b) => compareThings(a, b),
   customStrings: !!compareStrings
 })
+// How other people would use these packages: with their own way to compare, which doesn't know all of NeDB's types
+class SortedAsIs extends SortedBtree {
+  constructor () { super({ compare: undefined }); this.compare = lessThan }
+}
+class Sdsl {
+  constructor () { this.t = new (require('js-sdsl').OrderedMap)() }
+  get (key) { return this.t.getElementByKey(key) }
+  insert (key, value) { const n = this.t.size(); return this.t.setElement(key, value) > n } // replaces a value that is there, so the check leaves that out
+  delete (key) { return this.t.eraseElementByKey(key) }
+  walk (fn) { this.t.forEach(e => { fn(e[1]) }) }
+  range (b, out) {
+    const low = '$gt' in b ? b.$gt : b.$gte; const high = '$lte' in b ? b.$lte : b.$lt
+    if (low > high || (low === high && ('$gt' in b || !('$lte' in b)))) return out // it can't stand a range that ends before it starts
+    const end = '$lte' in b ? this.t.upperBound(b.$lte) : '$lt' in b ? this.t.lowerBound(b.$lt) : this.t.end()
+    const it = '$gt' in b ? this.t.upperBound(b.$gt) : '$gte' in b ? this.t.lowerBound(b.$gte) : this.t.begin()
+    while (!it.equals(end)) { out.push(it.pointer[1]); it.next() }
+    return out
+  }
+}
+class Bee {
+  constructor () { const { TreeOfBee } = require('../index'); this.t = new TreeOfBee() }
+  get (key) { return this.t.get(key) }
+  insert (key, value) { return this.t.insert(key, value) }
+  delete (key) { return this.t.delete(key) }
+  walk (fn) { this.t.forEach(fn) }
+  range (b) { return this.t.range(b) }
+}
+
 const map = () => new JustMap()
 
 module.exports = { trees, variants, make, compareThings }

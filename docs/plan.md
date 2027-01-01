@@ -23,7 +23,9 @@ Plain JavaScript first. No version wins everywhere, so `auto` picks one by the n
 1. Measure in browsers: Chromium, Firefox and Safari's engine. The sizes at which `auto` switches come from Node.
 2. Let `auto` stay with `simple` for long keys with shared beginnings, if that can be seen cheaply.
 3. Several values per key, which NeDB needs for indexes that aren't unique.
-4. Types for TypeScript, a license, and then decide about publishing.
+4. Give keys back from `range` and `forEach`, not only values.
+5. Find out why short ranges are slow with a million numbers.
+6. Publish on npm.
 
 ## Later, maybe
 

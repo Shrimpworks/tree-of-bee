@@ -1,151 +1,170 @@
-# Tree of Bee
+# 🐝 Tree of Bee
 
-**A B-tree that grows up with your data.** It keeps keys sorted, starts out simple while it is small, and turns into a faster kind of tree by itself as it grows. Plain JavaScript, nothing to compile.
+**A fast sorted map for JavaScript that grows up with your data.**
 
-Early days: not published, and only measured in Node.
+[![Tests](https://github.com/Shrimpworks/tree-of-bee/actions/workflows/test.yml/badge.svg)](https://github.com/Shrimpworks/tree-of-bee/actions/workflows/test.yml)
+![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
+![Types included](https://img.shields.io/badge/types-included-blue)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-```js
-const { TreeOfBee } = require('./index')
+A `Map` finds things quickly, but it can't give you everything between two keys. Tree of Bee can. It keeps your keys sorted, and with a million text keys it is **2 to 3 times faster than [`sorted-btree`](https://github.com/qwertie/btree-typescript)**, a popular B+tree for JavaScript.
 
-const bees = new TreeOfBee()
-bees.insert('maya', { job: 'scout' })   // true. false if the key is already there
-bees.insert('willy', { job: 'napping' })
-bees.get('maya')                        // { job: 'scout' }
-bees.range({ $gte: 'm', $lt: 'n' })     // all values in between, in order
-bees.forEach(bee => console.log(bee))   // everything, in order
-bees.delete('willy')                    // true
+- **Tunes itself.** Starts small and simple, and changes into a faster kind of tree as you add more
+- **Just JavaScript.** No dependencies, nothing to compile, under 10 kB minified and gzipped
+- **Any kind of key.** Numbers, text, dates, arrays, even mixed in one tree
+- **Typed.** TypeScript types are included
 
-TreeOfBee.from([['b', 2], ['a', 1]])    // from many pairs at once
-new TreeOfBee({ version: 'big' })       // choose a version yourself
-```
-
-| Version | `auto` uses it | Inside |
-|---|---|---|
-| `simple` | up to 500 keys of a type | ordinary arrays |
-| `fast` | up to 100,000 | key starts kept as numbers |
-| `big` | above that | everything in one block of memory |
-
-Numbers and text each have a tree of their own, and dates count separately too. So each switches when it is big enough.
-
-**What does switching cost?** One pause, of about 0.3 ms at 500 keys and 10 to 15 ms at 100,000 (up to 19 ms seen). It never switches back, unless the tree becomes empty. Once it has switched, `auto` is about as fast as the version it uses. Inserting 100,000 ids takes some 20% longer in total than with `big` from the start.
-
----
-
-# The research: how fast can a sorted tree for JavaScript get?
-
-Experiments with sorted trees (B+trees), for fun and learning. It started as a question about [NeDB](https://github.com/dills122/nedb), an embedded JavaScript database, whose indexes are sorted trees.
-
-- [All measurements](measured/README.md)
-- [Research](docs/research.md): what others do, and whether it fits JavaScript
-- [Plan](docs/plan.md): what comes next
-
-## Short answer
-
-**A better design in plain JavaScript gains far more than compiling does.** With 100,000 ids, our JavaScript tree is more than twice as fast as `sorted-btree`. Writing the same design in C makes inserts and deletes faster again, but lookups hardly.
-
-Nanoseconds per operation, lower is better. All of these are complete trees: they delete, hold mixed types of keys, and accept a custom string order.
-
-| 100,000 ids | insert | look up | delete | app-like mix | bytes per key |
-|---|---:|---:|---:|---:|---:|
-| `avl`: NeDB today | 1,931 | 1,679 | 2,760 | 2,294 | 153 |
-| `sorted`: `sorted-btree` | 949 | 931 | 1,104 | 1,068 | 35 |
-| `plain`: ours, ordinary arrays | 512 | 586 | 686 | 689 | 32 |
-| `heads`: ours, key starts as numbers | 421 | 384 | 548 | 500 | 54 |
-| `flat`: the same in one block of memory | 372 | 392 | 538 | 497 | 53 |
-| `wasm`: the same in C, WebAssembly | 325 | 371 | 337 | 452 | 63 |
-| `native`: the same in C, Node module | 291 | 355 | 335 | 437 | 72 |
-| `Map`: no order, only to compare | 113 | 189 | 106 | – | 37 |
-
-| 1,000,000 ids | insert | look up | delete | app-like mix |
-|---|---:|---:|---:|---:|
-| `avl` | 4,323 | 3,690 | 5,846 | 5,043 |
-| `sorted` | 2,035 | 2,274 | 2,810 | 2,731 |
-| `plain` | 1,228 | 1,660 | 1,791 | 1,924 |
-| `heads` | 723 | 1,029 | 1,145 | 3,013 (includes one memory cleanup, see below) |
-| `flat` | 496 | 777 | 978 | 816 |
-| `wasm` | 632 | 867 | 791 | 903 |
-| `native` | 463 | 843 | 830 | 864 |
-
-Small differences mean nothing here: treat anything under about 15% as equal. All numbers are in [measured](measured/README.md).
-
-**No version wins everywhere**, so there is room for more than one. Lookup and insert of ids, by size:
-
-| Keys | `plain` | `heads` | `flat` | Best pick |
-|---:|---:|---:|---:|---|
-| 100 | 401 / 838 | 446 / 1,341 | 406 / 1,334 | `plain` |
-| 1,000 | 273 / 451 | 203 / 427 | 204 / 473 | `heads` |
-| 10,000 | 388 / 625 | 281 / 555 | 350 / 557 | `heads` |
-| 100,000 | 617 / 529 | 411 / 435 | 360 / 380 | `flat`, by a little |
-| 300,000 | 912 / 665 | 554 / 476 | 506 / 416 | `flat`, by a little |
-| 1,000,000 | 1,506 / 1,079 | 865 / 675 | 684 / 446 | `flat` |
-
-These come from another run than the tables above, so they differ a little.
-
-## What helped
-
-- **Comparing with `<` directly** (`plain`). NeDB's comparison checks the type of both keys every time. Our tree remembers that all keys have one type, and skips that.
-- **Key starts as numbers** (`heads`). Six characters of each key are kept as one number, next to each other. Most comparisons then never touch the string. Lookups of ids: 586 to 384.
-- **A tree per type of key** (`trees/split.js`). NeDB sorts by type first anyway. This is what lets trees that only know numbers or strings handle everything. Mixed keys, lookup: 1,022 to 474.
-- **One block of memory** (`flat`). Hardly matters at 100,000 keys, but at a million ids inserts go from 723 to 496.
-- **A `Map` next to the tree** (`heads+map`). Exact lookups of ids go from 384 to 236. Inserts get about a third slower, and it takes some 36 bytes more per key.
-- **Counting instead of halving, with SIMD**, in WebAssembly with number keys. SIMD compares several numbers at once. Lookup: 277 to 190. With ids there was no clear gain from SIMD.
-
-- **Building in one go** from sorted keys. A million ids: 65 ms instead of 179 for `flat`, 38 instead of 223 for `plain`. `heads` gains almost nothing with ids.
-
-## Memory cleanup
-
-JavaScript stops now and then to clean up memory. With a million keys that showed up as a slow app-like mix for `heads`: one cleanup of 118 ms, spread over 100,000 operations. A library can't start or prevent a cleanup. It can only leave less to look through.
-
-Full cleanup with a million documents in memory, in ms, two runs:
-
-| Tree with ids | Cleanup |
-|---|---:|
-| none, only the documents | 46 to 52 |
-| `avl`: NeDB today | 187 to 192 |
-| `sorted-btree` | 60 to 66 |
-| `plain` | 56 to 60 |
-| `heads` | 56 to 58 |
-| `flat` | 47 to 49 |
-
-So the documents are most of it, and a tree with many keys per node hardly adds anything. With number keys the differences between our versions were too small to tell apart.
-
-## What didn't help
-
-- **Sending 1,024 keys per WebAssembly call.** Only about 10% faster. The crossing costs just 7 ns. Copying an id costs 50 of the 281 ns, and the rest is the search itself.
-- **Branch-free search in JavaScript.** Within the noise, for better and worse.
-- **A separate copy of the code for each type of key** (`copies`). Helps mixed keys, but `heads` does better without that trick.
-- **Key starts when keys share long beginnings** (`path`, like `customers/eu-west/000123/orders/…`). At 100,000 keys `heads` and `flat` do no better than `plain`. At a million they do.
-- **Sorting only when needed** (`lazy`). Great until you mix reading and writing: 75,000 ns per operation at 100,000 ids, against 500 for the trees.
-
-Two attempts to fix those long shared beginnings in `heads`, both removed again:
-
-- **Skipping what the keys in a leaf share right now**, instead of what its separators share. Lookups stayed the same and inserts got about 20% slower. The ties are higher up in the tree, not in the leaves.
-- **A second number with the next six characters**, only used on a tie. That was slower for everything, also for ids: lookups about 25% for long keys and 40% for ids. It takes 20 bytes more per key too.
-
-## Limits
-
-- One cloud machine, one version of Node, one processor type. Browsers and React Native were not measured.
-- This measures the tree alone. Inside NeDB it is only part of the work, so the gain there is smaller.
-- `NaN` as a key gets its own place, before the numbers. NeDB's comparison calls it equal to every number.
-- Nodes are removed when empty, but never merged. After many deletes a tree takes more memory than it needs.
-- WebAssembly needs at least 64 kB per tree, which is a lot for an index with 100 keys.
-
-## What is where
-
-- `trees/`: the trees. `index.js` lists them all
-- `native/`: the C version, for WebAssembly and Node
-- `index.js`: what you use. `test-api.js` tests it
-- `compare.js`: NeDB's order of keys, which all trees follow
-- `check.js`: compares every answer of every tree with a plain sorted array
-- `bench/`: the benchmark. `measured/`: its results
-
-## Try it
+## Install
 
 ```bash
-npm install
-npm run build   # needs clang, wasm-ld and gcc
-npm test        # random work on every tree, all answers compared with a sorted array
-npm run bench   # slow, run it with nothing else going on. Smaller: -- --trees plain,heads --kinds id --sizes 100000
+npm install github:Shrimpworks/tree-of-bee
 ```
 
-With a million keys, leave `lazy` out: we stopped it after several minutes on one test.
+Not on npm yet. It is young: version 0.1, so things may still change.
+
+## Use
+
+```js
+const { TreeOfBee } = require('tree-of-bee')
+
+const bees = new TreeOfBee()
+
+bees.insert('maya', { job: 'scout' })
+bees.insert('willy', { job: 'napping' })
+bees.insert('flip', { job: 'music' })
+
+bees.get('maya')                      // { job: 'scout' }
+bees.range({ $gte: 'f', $lt: 'n' })   // flip and maya, in order
+bees.delete('willy')                  // true
+bees.size                             // 2
+```
+
+Already have your data? Load it in one go, which is much faster if it is sorted:
+
+```js
+const scores = TreeOfBee.from([[90, 'maya'], [75, 'flip'], [12, 'willy']])
+scores.range({ $gt: 50 })             // ['flip', 'maya']
+```
+
+## How fast?
+
+Time per operation with **1,000,000 text keys**, in nanoseconds. Lower is better.
+
+| | Insert | Look up | Delete | Read 10 in order |
+|---|---:|---:|---:|---:|
+| **Tree of Bee** | **505** | **730** | **921** | **1,721** |
+| `sorted-btree` | 1,569 | 1,783 | 2,168 | 3,409 |
+| `js-sdsl` | 1,351 | 1,551 | 1,665 | 6,165 |
+| | **2.7 to 3.1× faster** | **2.1 to 2.4× faster** | **1.8 to 2.4× faster** | **2 to 3.6× faster** |
+
+The gain is smaller with fewer keys. [See more benchmarks](#more-benchmarks), including where others win.
+
+## Why we built it
+
+It started as a question about [NeDB](https://github.com/dills122/nedb), an embedded database in JavaScript: how fast can its sorted indexes get? We expected to need C and WebAssembly. Then ideas from database research turned out to work so well in plain JavaScript that compiling hardly added anything. So we kept the JavaScript.
+
+[Read how we got there](docs/experiments.md), including what didn't work.
+
+## How it works
+
+| Keys of one type | Version | What it does |
+|---:|---|---|
+| up to 500 | `simple` | A B+tree with ordinary arrays |
+| up to 100,000 | `fast` | Keeps the start of each key as a number, so it rarely has to compare whole strings |
+| more | `big` | Packs the tree into one block of memory, which is quicker to search and leaves less to clean up |
+
+The switch happens by itself. It means one short pause: about 0.3 ms at 500 keys and 10 to 15 ms at 100,000. If you know you will have a lot of keys, skip that:
+
+```js
+new TreeOfBee({ version: 'big' })
+```
+
+## All methods
+
+| | |
+|---|---|
+| `new TreeOfBee({ version, compareStrings })` | `version`: `auto` (default), `simple`, `fast` or `big`. `compareStrings`: your own order for text, which then always uses `simple` |
+| `TreeOfBee.from(pairs, options)` | A tree from `[key, value]` pairs in any order. Throws if a key appears twice |
+| `get(key)` | The value, or `undefined` |
+| `insert(key, value)` | `true` if added. `false` if the key was already there, and then nothing changes |
+| `delete(key)` | `true` if removed, `false` if it wasn't there |
+| `range({ $gt, $gte, $lt, $lte })` | An array with the values in between, in order. Leave out a side to have no limit there |
+| `forEach(fn)` | Calls `fn` with every value, in order |
+| `size`, `clear()` | The number of keys, and remove everything |
+
+Different types of keys are sorted in this order: `undefined`, `null`, numbers, text, booleans, dates, arrays, objects.
+
+## When to use something else
+
+- **You don't need order.** Use a `Map`. It is faster and always there.
+- **You need quick copies of the whole tree.** `sorted-btree` can do that, this can't.
+- **You need the keys back.** `range` and `forEach` only give values, so keep the key in the value.
+- **You need several values per key.** Use an array as the value for now.
+
+## More benchmarks
+
+Nanoseconds per operation, lower is better. The fastest sorted one is in bold. Every package uses its own way to compare keys. `Map` has no order, and is only there to compare.
+
+**Text keys** (16 random characters)
+
+| Keys | | Insert | Insert in order | Look up | Delete | Read 10 in order | Mixed use |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1,000 | Tree of Bee | 682 | 353 | **225** | 483 | **591** | **371** |
+|  | `sorted-btree` | 558 | 432 | 332 | 708 | 1,090 | 557 |
+|  | `js-sdsl` | **475** | **260** | 266 | **427** | 3,107 | 794 |
+|  | `Map` | 95 | 100 | 132 | 73 | – | – |
+| 100,000 | Tree of Bee | **462** | 208 | **431** | **604** | **1,017** | **576** |
+|  | `sorted-btree` | 766 | 413 | 797 | 937 | 1,744 | 917 |
+|  | `js-sdsl` | 538 | **101** | 668 | 685 | 3,918 | 1,031 |
+|  | `Map` | 111 | 129 | 182 | 101 | – | – |
+| 1,000,000 | Tree of Bee | **505** | 265 | **730** | **921** | **1,721** | **805** |
+|  | `sorted-btree` | 1,569 | 466 | 1,783 | 2,168 | 3,409 | 2,077 |
+|  | `js-sdsl` | 1,351 | **159** | 1,551 | 1,665 | 6,165 | 2,824 |
+|  | `Map` | 207 | 290 | 584 | 283 | – | – |
+
+**Number keys**
+
+| Keys | | Insert | Insert in order | Look up | Delete | Read 10 in order | Mixed use |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1,000 | Tree of Bee | 489 | 245 | **172** | **248** | **347** | **233** |
+|  | `sorted-btree` | **361** | 284 | 182 | 481 | 600 | 345 |
+|  | `js-sdsl` | 382 | **230** | 197 | 348 | 2,886 | 639 |
+|  | `Map` | 100 | 99 | 84 | 74 | – | – |
+| 100,000 | Tree of Bee | **348** | 159 | **269** | **469** | **761** | **478** |
+|  | `sorted-btree` | 481 | 265 | 382 | 581 | 893 | 480 |
+|  | `js-sdsl` | 391 | **80** | 426 | 471 | 3,614 | 881 |
+|  | `Map` | 117 | 121 | 106 | 106 | – | – |
+| 1,000,000 | Tree of Bee | **368** | 165 | **512** | **483** | 2,870 | **619** |
+|  | `sorted-btree` | 763 | 223 | 770 | 1,018 | **1,455** | 911 |
+|  | `js-sdsl` | 1,177 | **163** | 1,449 | 1,545 | 5,951 | 1,996 |
+|  | `Map` | 188 | 191 | 254 | 160 | – | – |
+
+What stands out:
+
+- **Lookups are never slower here**, and the lead grows with the number of keys.
+- **Filling a small tree is slower.** With 1,000 keys it has just switched, and has to earn that back.
+- **Keys that arrive in order** go into `js-sdsl` fastest. Use `TreeOfBee.from` if you have them all at once.
+- **Short ranges with a million numbers** are quicker in `sorted-btree`. We don't know why yet.
+- **Text keys take more memory** than in `sorted-btree`: about 50 bytes per key instead of 35.
+- **Long keys with the same beginning**, like `customers/eu-west/000123`, gain less.
+
+Measured in January 2027 with Node 22.24 on one cloud machine (Intel Xeon, 2.1 GHz), `sorted-btree` 2.2.1 and `js-sdsl` 4.4.2. These are medians of 3 to 5 rounds, and differences under about 15% mean little. We checked that it works in Chromium, but didn't measure speed in browsers yet.
+
+[All measurements](measured/README.md) · [The experiments](docs/experiments.md) · [Research and sources](docs/research.md) · [Plan](docs/plan.md)
+
+## Working on it
+
+```bash
+git clone https://github.com/Shrimpworks/tree-of-bee && cd tree-of-bee
+npm install
+npm test        # random work on every version, every answer compared with a plain sorted list
+npm run bench -- --trees bee,sorted-as-is,sdsl --kinds id --sizes 100000
+```
+
+- `index.js` is what you import, `trees/` has all trees, also the ones we only used to compare
+- `native/` has the C version. `npm run test:all` builds and checks that too, and needs clang, wasm-ld and gcc
+- `bench/` measures, and `measured/` has the results
+
+## License
+
+[MIT](LICENSE)

@@ -10,7 +10,7 @@ const out = arg('out', path.join(__dirname, 'latest.jsonl'))
 for (const n of list('sizes', '1000,100000,1000000')) {
   for (const kind of list('kinds', 'num,id,path,mixed')) {
     for (const tree of list('trees', Object.keys(trees).join(',') + ',map')) {
-      if ((tree === 'sorted<' || tree === 'map') && kind === 'mixed') continue
+      if (['sorted<', 'sorted-as-is', 'sdsl', 'map'].includes(tree) && kind === 'mixed') continue
       const line = execFileSync(process.execPath, ['--expose-gc', '--max-old-space-size=8192', path.join(__dirname, 'one.js'), tree, kind, n], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
       fs.appendFileSync(out, line)
     }

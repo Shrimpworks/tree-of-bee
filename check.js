@@ -1,6 +1,6 @@
 'use strict'
 // Runs the same random work on every tree and on a plain sorted array, and compares every answer.
-// Small nodes are checked too (CAP=4), because they split and empty all the time
+// Small nodes are checked too (BEE_CAP=4), because they split and empty all the time
 const assert = require('assert')
 const { trees, variants, make, compareThings } = require('./trees')
 
@@ -20,6 +20,7 @@ const kinds = {
   mixed: () => [() => undefined, () => null, number, shared, odd, () => rnd(2) === 1, () => new Date(rnd(300)), () => [rnd(9), text('ab', 2)], () => ({ a: rnd(20) })][rnd(9)]()
 }
 
+const oneType = new Set(['sorted<', 'sorted-as-is', 'sdsl']) // compare in their own way
 const builds = new Set(['plain', 'heads', 'flat', 'auto'])
 
 function run (name, kind, options, steps) {
@@ -34,6 +35,7 @@ function run (name, kind, options, steps) {
     const growing = Math.floor(step / (steps / 6)) % 2 === 0
     const k = key(); const i = find(k); const what = rnd(20)
     if (what < 9 ? growing || what < 3 : false) {
+      if (name === 'sdsl' && has(i, k)) continue
       const value = { step }
       assert.strictEqual(tree.insert(k, value), !has(i, k), 'insert')
       if (!has(i, k)) model.splice(i, 0, [k, value])
@@ -90,11 +92,11 @@ let bad = 0
 for (const name of names) {
   if (builds.has(name)) try { runBuild(name) } catch (e) { bad++; console.log('FAILED', name, '/ build -', e.message.slice(0, 200), (e.stack.split('\n').find(l => /trees\//.test(l)) || '').trim()) }
   for (const kind of Object.keys(kinds)) {
-    if (name === 'sorted<' && kind === 'mixed') continue
-    for (const options of kind === 'numbers' || name === 'sorted<' ? [undefined] : [undefined, { compareStrings: (a, b) => { a = a.toLowerCase(); b = b.toLowerCase(); return a < b ? 1 : a > b ? -1 : 0 } }]) {
+    if (oneType.has(name) && kind === 'mixed') continue
+    for (const options of kind === 'numbers' || oneType.has(name) || name === 'bee' ? [undefined] : [undefined, { compareStrings: (a, b) => { a = a.toLowerCase(); b = b.toLowerCase(); return a < b ? 1 : a > b ? -1 : 0 } }]) {
       try { for (seed = 1; seed < 4; seed++) { const s = seed; run(name, kind, options, 12000); seed = s } } catch (e) { bad++; console.log('FAILED', name, '/', kind, options ? '/ own comparison' : '', '-', e.message.slice(0, 200), (e.stack.split('\n').find(l => /trees\//.test(l)) || '').trim()) }
     }
   }
 }
-console.log(bad ? bad + ' failed' : 'All trees gave the right answers: ' + names.join(', ') + ' (JavaScript node size ' + (process.env.CAP || 32) + ')')
+console.log(bad ? bad + ' failed' : 'All trees gave the right answers: ' + names.join(', ') + ' (JavaScript node size ' + (process.env.BEE_CAP || 32) + ')')
 process.exit(bad ? 1 : 0)

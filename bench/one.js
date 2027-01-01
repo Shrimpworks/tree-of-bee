@@ -86,7 +86,7 @@ const median = a => a.slice().sort((x, y) => x - y)[a.length >> 1]
 const result = { tree: name, kind, n, ns: {} }
 
 // Warm up. In NeDB one process has indexes on all kinds of fields, so the engine gets to see all kinds of keys
-for (let i = 0; i < 3; i++) for (const k of process.env.PURE || name === 'sorted<' || name === 'map' ? [kind] : ['num', 'id', 'path', 'mixed']) round(name, prepare(k, 3000, i + 5), {})
+for (let i = 0; i < 3; i++) for (const k of process.env.PURE || ['sorted<', 'sorted-as-is', 'sdsl', 'map'].includes(name) ? [kind] : ['num', 'id', 'path', 'mixed']) round(name, prepare(k, 3000, i + 5), {})
 
 const d = prepare(kind, n, 1)
 const rounds = +process.env.ROUNDS || (n >= 1e6 ? 3 : 5)

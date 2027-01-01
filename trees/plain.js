@@ -2,7 +2,7 @@
 // Plain JavaScript B+tree. Every node holds ordinary arrays.
 // As long as all keys are numbers, or all are strings, it compares with `<`, which the engine does fast.
 // The first key of another type switches it to the full comparison. The order is the same, so nothing moves.
-const CAP = +process.env.CAP || 32
+const { CAP } = require('./settings')
 const EMPTY = 0; const NUMBERS = 1; const STRINGS = 2; const ANY = 3
 
 class Node {

@@ -5,10 +5,9 @@
 const { PlainTree } = require('./plain')
 const { NumTree } = require('./num')
 const { StrTree } = require('./str')
+const { FAST_FROM, BIG_FROM } = require('./settings')
 const { FlatNum, FlatStr } = require('./flat')
 
-const FAST_FROM = +process.env.FAST_FROM || 500
-const BIG_FROM = +process.env.BIG_FROM || 100000
 const lessThan = (a, b) => a < b ? -1 : a > b ? 1 : 0
 const steps = {
   numbers: [() => new PlainTree({ compare: lessThan }), () => new NumTree(), () => new FlatNum()],

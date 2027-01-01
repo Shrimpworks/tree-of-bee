@@ -1,15 +1,54 @@
 {
   "name": "tree-of-bee",
-  "private": true,
-  "description": "A B-tree that grows up with your data. Fast sorted trees for JavaScript",
+  "version": "0.1.0",
+  "description": "A fast sorted map for JavaScript: a B+tree that grows up with your data",
+  "keywords": [
+    "b-tree",
+    "btree",
+    "b-plus-tree",
+    "bplustree",
+    "sorted-map",
+    "ordered-map",
+    "sorted",
+    "treemap",
+    "index",
+    "range-query",
+    "data-structure",
+    "database",
+    "performance"
+  ],
+  "license": "MIT",
+  "author": "Dylan Steele",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Shrimpworks/tree-of-bee.git"
+  },
+  "bugs": "https://github.com/Shrimpworks/tree-of-bee/issues",
+  "homepage": "https://github.com/Shrimpworks/tree-of-bee#readme",
   "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "/index.js",
+    "/index.d.ts",
+    "compare.js",
+    "trees/auto.js",
+    "trees/flat.js",
+    "trees/num.js",
+    "trees/plain.js",
+    "trees/settings.js",
+    "trees/split.js",
+    "trees/str.js"
+  ],
+  "sideEffects": false,
   "scripts": {
+    "test": "node test-api.js && node check.js plain heads flat auto bee",
+    "test:all": "npm run build && node test-api.js && node check.js",
     "build": "node native/build.js",
-    "test": "node test-api.js && node check.js",
     "bench": "node bench/run.js"
   },
-  "dependencies": {
+  "devDependencies": {
     "@seald-io/binary-search-tree": "1.0.3",
+    "js-sdsl": "4.4.2",
     "sorted-btree": "2.2.1"
   }
 }

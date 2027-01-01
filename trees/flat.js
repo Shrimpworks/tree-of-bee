@@ -55,7 +55,7 @@ const calc = {
     return p - f
   }
 }
-const { below, upTo } = process.env.FLAT_SEARCH === 'calc' ? calc : jump
+const { below, upTo } = require('./settings').SEARCH === 'calc' ? calc : jump
 
 class Flat {
   constructor () { this.clear() }
