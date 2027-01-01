@@ -9,5 +9,5 @@ The first version.
 - A `Map` that keeps its keys sorted: `get`, `set`, `has`, `delete`, `clear`, `size`, `forEach`, `keys`, `values`, `entries` and looping over it
 - `range`, `first` and `last`, with `gt`, `gte`, `lt`, `lte`, `reverse` and `limit`
 - `insert`, which only adds a key if it is new
-- Three kinds of tree inside. It picks the one that suits the number of keys, or you do
+- Three kinds of tree inside. It changes to another one by itself when there are a lot of keys, or you choose
 - TypeScript types

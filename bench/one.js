@@ -85,8 +85,11 @@ function round (name, d, times) {
 const median = a => a.slice().sort((x, y) => x - y)[a.length >> 1]
 const result = { tree: name, kind, n, ns: {} }
 
-// Warm up. In NeDB one process has indexes on all kinds of fields, so the engine gets to see all kinds of keys
-for (let i = 0; i < 3; i++) for (const k of process.env.PURE || ['sorted<', 'sorted-as-is', 'sdsl', 'map'].includes(name) ? [kind] : ['num', 'id', 'path', 'mixed']) round(name, prepare(k, 3000, i + 5), {})
+// Warm up. One app often has trees with all kinds of keys, and an engine that has seen them all makes slower code.
+// So everything that is compared has to see the same kinds. Other packages don't know all of them: then nobody gets those
+const others = ['bee', 'sorted<', 'sorted-as-is', 'sdsl', 'map']
+const kinds = process.env.PURE ? [kind] : others.includes(name) ? ['num', 'id', 'path'] : ['num', 'id', 'path', 'mixed']
+for (let i = 0; i < 3; i++) for (const k of kinds) round(name, prepare(k, 3000, i + 5), {})
 
 const d = prepare(kind, n, 1)
 const rounds = +process.env.ROUNDS || (n >= 1e6 ? 3 : 5)

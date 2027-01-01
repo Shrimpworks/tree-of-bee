@@ -7,10 +7,10 @@
 ![Types included](https://img.shields.io/badge/types-included-blue)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-You use it like a `Map`, but it can also give you everything between two keys, the first, the last, or the next ten. With a million text keys, looking up, adding and deleting are **2 to 3 times faster than in [`sorted-btree`](https://github.com/qwertie/btree-typescript)**, a popular B+tree for JavaScript.
+You use it like a `Map`, but it can also give you everything between two keys, the first, the last, or the next ten. With a million text keys, looking up, adding and deleting are **2.4 to 3 times faster than in [`sorted-btree`](https://github.com/qwertie/btree-typescript)**, a popular B+tree for JavaScript.
 
 - **You already know it.** `get`, `set`, `has`, `delete`, `size` and loops work like in a `Map`
-- **Tunes itself.** Starts small and simple, and changes into a faster kind of tree as you add more
+- **Tunes itself.** Changes into another kind of tree when you have a lot of keys
 - **Just JavaScript.** No dependencies, nothing to compile, about 11 kB minified and gzipped
 - **Any kind of key.** Numbers, text, dates, arrays, even mixed in one tree
 - **Typed.** TypeScript types are included
@@ -49,10 +49,10 @@ Time per operation with **1,000,000 text keys**, in nanoseconds. Lower is better
 
 | | Add | Look up | Delete | Read 10 in order |
 |---|---:|---:|---:|---:|
-| **Tree of Bee** | **513** | **728** | **919** | **2,562** |
-| `sorted-btree` | 1,504 | 1,579 | 1,894 | 3,255 |
-| `js-sdsl` | 1,232 | 1,567 | 1,545 | 6,628 |
-| | **2.4 to 2.9× faster** | **2.2× faster** | **1.7 to 2.1× faster** | **1.3 to 2.6× faster** |
+| **Tree of Bee** | **504** | **684** | **911** | **2,300** |
+| `sorted-btree` | 1,525 | 1,796 | 2,202 | 3,796 |
+| `js-sdsl` | 1,461 | 1,700 | 1,798 | 7,700 |
+| | **2.9 to 3.0× faster** | **2.5 to 2.6× faster** | **2.0 to 2.4× faster** | **1.7 to 3.3× faster** |
 
 The gain is smaller with fewer keys. [See more benchmarks](#more-benchmarks), including where others win.
 
@@ -64,13 +64,13 @@ It started as a question about [NeDB](https://github.com/dills122/nedb), an embe
 
 ## How it works
 
-| Keys of one type | Version | What it does |
-|---:|---|---|
-| up to 500 | `simple` | A B+tree with ordinary arrays |
-| up to 100,000 | `fast` | Keeps the start of each key as a number, so it rarely has to compare whole strings |
-| more | `big` | Packs the tree into one block of memory, which is quicker to search and leaves less to clean up |
+| Version | `auto` uses it | What it does |
+|---|---|---|
+| `fast` | up to 100,000 keys of one type | A B+tree that keeps the start of each key as a number, so it rarely has to compare whole strings |
+| `big` | above that | The same, packed into one block of memory. Quicker with a lot of keys |
+| `simple` | only with your own order for text | A B+tree with ordinary arrays. Uses the least memory |
 
-The switch happens by itself. It means one short pause: about 0.3 ms at 500 keys and 10 to 15 ms at 100,000. If you know you will have a lot of keys, skip that:
+The switch happens by itself, and means one pause of 10 to 15 ms. If you know you will have a lot of keys, skip that:
 
 ```js
 new TreeOfBee(pairs, { version: 'big' })
@@ -101,7 +101,7 @@ To find the nearest key at or below 80: `tree.range({ lte: 80, reverse: true, li
 
 - **You don't need order.** Use a `Map`. It is faster and always there.
 - **You need quick copies of the whole tree.** `sorted-btree` can do that, this can't.
-- **You mostly read ranges of numbers.** `sorted-btree` is quicker at that.
+- **You mostly go through the whole tree**, or memory matters most. Also `sorted-btree`.
 
 ## More benchmarks
 
@@ -109,46 +109,46 @@ Nanoseconds per operation, lower is better. The fastest sorted one is in bold. E
 
 **Text keys** (16 random characters)
 
-| Keys | | Add | Add in order | Look up | Delete | Read 10 in order | Mixed use |
-|---:|---|---:|---:|---:|---:|---:|---:|
-| 1,000 | Tree of Bee | 683 | 389 | **237** | 494 | **1,090** | **437** |
-|  | `sorted-btree` | 550 | 418 | 334 | 714 | 1,193 | 562 |
-|  | `js-sdsl` | **483** | **258** | 239 | **410** | 4,217 | 923 |
-|  | `Map` | 95 | 100 | 132 | 73 | – | – |
-| 100,000 | Tree of Bee | **469** | 231 | **421** | **556** | **1,590** | **651** |
-|  | `sorted-btree` | 750 | 407 | 757 | 928 | 1,808 | 869 |
-|  | `js-sdsl` | 517 | **94** | 625 | 632 | 4,712 | 1,105 |
-|  | `Map` | 111 | 129 | 182 | 101 | – | – |
-| 1,000,000 | Tree of Bee | **513** | 299 | **728** | **919** | **2,562** | **927** |
-|  | `sorted-btree` | 1,504 | 406 | 1,579 | 1,894 | 3,255 | 1,962 |
-|  | `js-sdsl` | 1,232 | **142** | 1,567 | 1,545 | 6,628 | 2,963 |
-|  | `Map` | 207 | 290 | 584 | 283 | – | – |
+| Keys | | Add | Add in order | Look up | Delete | Read 10 in order | Go through all | Mixed use |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | Tree of Bee | 540 | **171** | **211** | 532 | **777** | 114 | **456** |
+|  | `sorted-btree` | 554 | 452 | 338 | 721 | 1,311 | **77** | 590 |
+|  | `js-sdsl` | **505** | 269 | 251 | **463** | 4,220 | 122 | 992 |
+|  | `Map` | 97 | 99 | 125 | 73 | – | – | – |
+| 100,000 | Tree of Bee | **444** | 158 | **404** | **524** | **1,217** | 66 | **615** |
+|  | `sorted-btree` | 780 | 417 | 760 | 942 | 1,923 | **50** | 916 |
+|  | `js-sdsl` | 558 | **104** | 668 | 677 | 4,834 | 74 | 1,154 |
+|  | `Map` | 112 | 134 | 186 | 104 | – | – | – |
+| 1,000,000 | Tree of Bee | **504** | 186 | **684** | **911** | **2,300** | **77** | **892** |
+|  | `sorted-btree` | 1,525 | 508 | 1,796 | 2,202 | 3,796 | 98 | 2,225 |
+|  | `js-sdsl` | 1,461 | **163** | 1,700 | 1,798 | 7,700 | 119 | 2,345 |
+|  | `Map` | 261 | 329 | 650 | 321 | – | – | – |
 
 **Number keys**
 
-| Keys | | Add | Add in order | Look up | Delete | Read 10 in order | Mixed use |
-|---:|---|---:|---:|---:|---:|---:|---:|
-| 1,000 | Tree of Bee | 542 | 316 | **179** | 342 | 871 | **285** |
-|  | `sorted-btree` | 366 | 298 | 180 | 506 | **812** | 359 |
-|  | `js-sdsl` | **362** | **227** | 186 | **316** | 3,593 | 695 |
-|  | `Map` | 100 | 99 | 84 | 74 | – | – |
-| 100,000 | Tree of Bee | **348** | 159 | **283** | **379** | 1,935 | 588 |
-|  | `sorted-btree` | 423 | 242 | 317 | 506 | **921** | **459** |
-|  | `js-sdsl` | 367 | **71** | 398 | 445 | 4,021 | 945 |
-|  | `Map` | 117 | 121 | 106 | 106 | – | – |
-| 1,000,000 | Tree of Bee | **373** | 174 | **530** | **489** | 3,775 | **781** |
-|  | `sorted-btree` | 618 | 190 | 621 | 849 | **1,339** | 816 |
-|  | `js-sdsl` | 919 | **156** | 1,164 | 1,301 | 6,097 | 2,040 |
-|  | `Map` | 188 | 191 | 254 | 160 | – | – |
+| Keys | | Add | Add in order | Look up | Delete | Read 10 in order | Go through all | Mixed use |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | Tree of Bee | **311** | **90** | **184** | **318** | **512** | 81 | **283** |
+|  | `sorted-btree` | 413 | 306 | 204 | 533 | 865 | **58** | 392 |
+|  | `js-sdsl` | 424 | 251 | 214 | 363 | 4,114 | 142 | 780 |
+|  | `Map` | 106 | 102 | 85 | 81 | – | – | – |
+| 100,000 | Tree of Bee | **325** | 96 | **279** | **387** | **924** | 68 | **487** |
+|  | `sorted-btree` | 480 | 280 | 369 | 562 | 985 | **44** | 501 |
+|  | `js-sdsl` | 388 | **77** | 412 | 497 | 4,327 | 86 | 975 |
+|  | `Map` | 108 | 112 | 97 | 101 | – | – | – |
+| 1,000,000 | Tree of Bee | **370** | **75** | **435** | **457** | **1,537** | 77 | **516** |
+|  | `sorted-btree` | 719 | 221 | 761 | 1,027 | 1,596 | **68** | 916 |
+|  | `js-sdsl` | 979 | 154 | 1,251 | 1,365 | 6,536 | 125 | 2,277 |
+|  | `Map` | 195 | 197 | 272 | 171 | – | – | – |
 
 What stands out:
 
-- **Looking up is as fast or faster** at every size, and the lead grows with the number of keys.
-- **Filling a small tree is slower.** With 1,000 keys it has just switched, and has to earn that back.
-- **Short ranges of numbers** are quicker in `sorted-btree`.
-- **Keys that arrive in order** go into `js-sdsl` fastest. Give them to `new TreeOfBee(pairs)` if you have them all at once.
-- **Text keys take more memory** than in `sorted-btree`: about 50 bytes per key instead of 35.
+- **Looking up is fastest here** at every size, and the lead grows with the number of keys.
+- **Going through everything** is quicker in `sorted-btree`, and it uses less memory for text: 35 bytes per key instead of about 50.
+- **Keys that arrive in order** mostly go into `js-sdsl` fastest from 100,000 keys on. Give them to `new TreeOfBee(pairs)` if you have them all at once.
+- **Small trees with text keys** are close: `js-sdsl` adds and deletes a little faster with 1,000 keys.
 - **Long keys with the same beginning**, like `customers/eu-west/000123`, gain less.
+- **Several types of key in one app** slow the others down, but hardly Tree of Bee. Every package here saw only one type, which is what suits the others best.
 
 Measured in January 2027 with Node 22.24 on one cloud machine (Intel Xeon, 2.1 GHz), `sorted-btree` 2.2.1 and `js-sdsl` 4.4.2. These are medians of 3 to 5 rounds, and differences under about 15% mean little. We checked that it works in Chromium, but didn't measure speed in browsers yet.
 

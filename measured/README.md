@@ -1,5 +1,7 @@
 # All measurements
 
+The last two parts are the newest. Everything above those was measured before version 0.1.0 was finished.
+
 Made with `node bench/table.js`. Node 22.24, Intel Xeon 2.1 GHz in a cloud machine, medians of 3 to 5 rounds. `get` looks up keys that exist, `miss` keys that do not, `mix` is 80% look up, 10% insert, 5% delete and 5% reading 20 in order.
 
 The `wasm` row for 100,000 ids was noisy. The rerun below is the one to use. `lazy` was stopped with a million ids, because the mix took too long.
@@ -574,64 +576,76 @@ num, full cleanup in ms: no tree 42, avl 224, sorted 85, plain 75, heads 68, fla
 
 ## Compared with other packages
 
-`bee` is the public `TreeOfBee`. `sorted-as-is` is `sorted-btree` with its own comparison, `sdsl` is `js-sdsl`. Ranges give pairs of key and value for these three. `avl` uses NeDB's comparison and only gives values.
-
-**id, 1,000 keys** (nanoseconds per operation, bytes per key)
-
-| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| avl | 2,310 | 1,714 | 844 | 889 | 2,308 | 5,129 | – | 122 | 1,556 | 153 |
-| map | 95 | 100 | 132 | 96 | 73 | – | – | – | – | 29 |
-| sorted-as-is | 550 | 418 | 334 | 300 | 714 | 1,193 | – | 66 | 562 | 35 |
-| sdsl | 483 | 258 | 239 | 226 | 410 | 4,217 | – | 172 | 923 | 73 |
-| bee | 683 | 389 | 237 | 177 | 494 | 1,090 | – | 95 | 437 | 51 |
+`bee` is the public `TreeOfBee`. `sorted-as-is` is `sorted-btree` with its own comparison, `sdsl` is `js-sdsl`. Ranges give pairs of key and value. Here every package only ever saw one type of key.
 
 **num, 1,000 keys** (nanoseconds per operation, bytes per key)
 
 | Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| avl | 1,927 | 1,741 | 675 | 718 | 2,008 | 4,141 | – | 95 | 1,310 | 169 |
-| map | 100 | 99 | 84 | 65 | 74 | – | – | – | – | 45 |
-| sorted-as-is | 366 | 298 | 180 | 161 | 506 | 812 | – | 54 | 359 | 36 |
-| sdsl | 362 | 227 | 186 | 168 | 316 | 3,593 | – | 110 | 695 | 89 |
-| bee | 542 | 316 | 179 | 141 | 342 | 871 | – | 90 | 285 | 34 |
+| bee | 311 | 90 | 184 | 145 | 318 | 512 | – | 81 | 283 | 35 |
+| sorted-as-is | 413 | 306 | 204 | 179 | 533 | 865 | – | 58 | 392 | 36 |
+| sdsl | 424 | 251 | 214 | 196 | 363 | 4,114 | – | 142 | 780 | 89 |
+| map | 106 | 102 | 85 | 67 | 81 | – | – | – | – | 45 |
 
-**id, 100,000 keys** (nanoseconds per operation, bytes per key)
+**id, 1,000 keys** (nanoseconds per operation, bytes per key)
 
 | Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| avl | 1,833 | 1,185 | 1,597 | 1,440 | 2,737 | 6,824 | 375,503 | 102 | 2,183 | 153 |
-| map | 111 | 129 | 182 | 115 | 101 | – | – | – | – | 37 |
-| sorted-as-is | 750 | 407 | 757 | 595 | 928 | 1,808 | 38,231 | 55 | 869 | 35 |
-| sdsl | 517 | 94 | 625 | 596 | 632 | 4,712 | 232,019 | 79 | 1,105 | 72 |
-| bee | 469 | 231 | 421 | 239 | 556 | 1,590 | 21,723 | 90 | 651 | 53 |
+| bee | 540 | 171 | 211 | 175 | 532 | 777 | – | 114 | 456 | 52 |
+| sorted-as-is | 554 | 452 | 338 | 309 | 721 | 1,311 | – | 77 | 590 | 35 |
+| sdsl | 505 | 269 | 251 | 243 | 463 | 4,220 | – | 122 | 992 | 72 |
+| map | 97 | 99 | 125 | 98 | 73 | – | – | – | – | 29 |
 
 **num, 100,000 keys** (nanoseconds per operation, bytes per key)
 
 | Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| avl | 1,720 | 1,074 | 1,522 | 1,243 | 2,678 | 6,565 | 376,085 | 126 | 2,130 | 169 |
-| map | 117 | 121 | 106 | 67 | 106 | – | – | – | – | 53 |
-| sorted-as-is | 423 | 242 | 317 | 242 | 506 | 921 | 28,610 | 33 | 459 | 35 |
-| sdsl | 367 | 71 | 398 | 376 | 445 | 4,021 | 213,112 | 80 | 945 | 88 |
-| bee | 348 | 159 | 283 | 215 | 379 | 1,935 | 25,633 | 108 | 588 | 38 |
+| bee | 325 | 96 | 279 | 214 | 387 | 924 | 27,963 | 68 | 487 | 39 |
+| sorted-as-is | 480 | 280 | 369 | 259 | 562 | 985 | 30,728 | 44 | 501 | 35 |
+| sdsl | 388 | 77 | 412 | 394 | 497 | 4,327 | 234,890 | 86 | 975 | 88 |
+| map | 108 | 112 | 97 | 62 | 101 | – | – | – | – | 53 |
 
-**id, 1,000,000 keys** (nanoseconds per operation, bytes per key)
+**id, 100,000 keys** (nanoseconds per operation, bytes per key)
 
 | Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| avl | 4,024 | 1,910 | 3,477 | 3,393 | 5,581 | 12,524 | 741,556 | 193 | 4,677 | 151 |
-| map | 207 | 290 | 584 | 406 | 283 | – | – | – | – | 29 |
-| sorted-as-is | 1,504 | 406 | 1,579 | 1,393 | 1,894 | 3,255 | 69,187 | 81 | 1,962 | 35 |
-| sdsl | 1,232 | 142 | 1,567 | 1,495 | 1,545 | 6,628 | 310,445 | 109 | 2,963 | 72 |
-| bee | 513 | 299 | 728 | 292 | 919 | 2,562 | 57,669 | 83 | 927 | 49 |
+| bee | 444 | 158 | 404 | 239 | 524 | 1,217 | 27,674 | 66 | 615 | 54 |
+| sorted-as-is | 780 | 417 | 760 | 642 | 942 | 1,923 | 38,437 | 50 | 916 | 35 |
+| sdsl | 558 | 104 | 668 | 644 | 677 | 4,834 | 245,697 | 74 | 1,154 | 72 |
+| map | 112 | 134 | 186 | 121 | 104 | – | – | – | – | 37 |
 
 **num, 1,000,000 keys** (nanoseconds per operation, bytes per key)
 
 | Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| avl | 3,215 | 1,478 | 2,789 | 2,651 | 4,444 | 10,089 | 576,458 | 172 | 3,557 | 168 |
-| map | 188 | 191 | 254 | 114 | 160 | – | – | – | – | 45 |
-| sorted-as-is | 618 | 190 | 621 | 449 | 849 | 1,339 | 41,636 | 57 | 816 | 35 |
-| sdsl | 919 | 156 | 1,164 | 1,117 | 1,301 | 6,097 | 330,084 | 114 | 2,040 | 88 |
-| bee | 373 | 174 | 530 | 323 | 489 | 3,775 | 48,788 | 78 | 781 | 39 |
+| bee | 370 | 75 | 435 | 252 | 457 | 1,537 | 43,961 | 77 | 516 | 39 |
+| sorted-as-is | 719 | 221 | 761 | 527 | 1,027 | 1,596 | 49,922 | 68 | 916 | 35 |
+| sdsl | 979 | 154 | 1,251 | 1,219 | 1,365 | 6,536 | 343,597 | 125 | 2,277 | 88 |
+| map | 195 | 197 | 272 | 121 | 171 | – | – | – | – | 45 |
+
+**id, 1,000,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| bee | 504 | 186 | 684 | 291 | 911 | 2,300 | 58,703 | 77 | 892 | 49 |
+| sorted-as-is | 1,525 | 508 | 1,796 | 1,573 | 2,202 | 3,796 | 83,815 | 98 | 2,225 | 35 |
+| sdsl | 1,461 | 163 | 1,700 | 1,800 | 1,798 | 7,700 | 354,917 | 119 | 2,345 | 72 |
+| map | 261 | 329 | 650 | 470 | 321 | – | – | – | – | 29 |
+
+And here each one saw numbers, short text and long text before, as in an app that has several trees:
+
+**num, 100,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| bee | 316 | 99 | 286 | 222 | 390 | 1,352 | 25,632 | 82 | 556 | 39 |
+| sorted-as-is | 671 | 362 | 570 | 461 | 775 | 1,710 | 34,769 | 50 | 699 | 35 |
+| sdsl | 515 | 93 | 613 | 569 | 614 | 4,973 | 247,646 | 100 | 1,141 | 72 |
+
+**id, 100,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| bee | 436 | 174 | 415 | 239 | 543 | 1,338 | 23,844 | 83 | 634 | 54 |
+| sorted-as-is | 807 | 461 | 789 | 646 | 984 | 1,915 | 39,769 | 53 | 936 | 35 |
+| sdsl | 634 | 103 | 723 | 701 | 724 | 4,839 | 236,537 | 86 | 1,216 | 72 |

@@ -9,7 +9,7 @@ const by = (a, b) => a < b ? -1 : a > b ? 1 : 0
 for (const kind of ['num', 'id', 'path']) {
   const { keys } = data(kind, 1000000)
   console.log('\n' + kind)
-  for (const size of [501, 100001]) {
+  for (const size of [100001]) {
     const pauses = []
     for (let r = 0; r < 9; r++) {
       const t = make('auto')
