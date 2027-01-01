@@ -4,6 +4,8 @@ Made with `node bench/table.js`. Node 22.24, Intel Xeon 2.1 GHz in a cloud machi
 
 The `wasm` row for 100,000 ids was noisy. The rerun below is the one to use. `lazy` was stopped with a million ids, because the mix took too long.
 
+Bytes per key for 1,000 keys are up to 10 too low, except in the table by size. The script didn't wait for earlier memory to be freed. That is fixed, and the numbers for 100,000 keys were checked again and hold.
+
 **num, 100,000 keys** (nanoseconds per operation, bytes per key)
 
 | Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
@@ -303,6 +305,120 @@ The `wasm` row for 100,000 ids was noisy. The rerun below is the one to use. `la
 | Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | flat | 361 | 280 | 412 | 162 | 586 | 1,112 | 17,104 | 40 | 511 | 53 |
+
+## By size, JavaScript versions only
+
+**id, 100 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 838 | 426 | 401 | 319 | 1,018 | 1,204 | – | 93 | 879 | 37 |
+| heads | 1,341 | 796 | 446 | 330 | 1,316 | 1,473 | – | 122 | 1,096 | 63 |
+| flat | 1,334 | 1,042 | 406 | 275 | 1,119 | 1,597 | – | 115 | 1,180 | 69 |
+
+**num, 100 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 750 | 356 | 322 | 260 | 841 | 1,086 | – | 82 | 727 | 37 |
+| heads | 902 | 520 | 260 | 205 | 835 | 1,094 | – | 114 | 810 | 46 |
+| flat | 1,162 | 790 | 307 | 216 | 885 | 1,120 | – | 116 | 1,004 | 53 |
+
+**id, 1,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 451 | 189 | 273 | 239 | 490 | 698 | – | 53 | 412 | 32 |
+| heads | 427 | 189 | 203 | 156 | 426 | 613 | – | 34 | 383 | 43 |
+| flat | 473 | 295 | 204 | 152 | 454 | 623 | – | 20 | 354 | 51 |
+
+**num, 1,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 395 | 167 | 238 | 199 | 470 | 596 | – | 35 | 386 | 32 |
+| heads | 269 | 106 | 175 | 131 | 271 | 441 | – | 24 | 269 | 35 |
+| flat | 363 | 204 | 174 | 129 | 344 | 390 | – | 21 | 270 | 34 |
+
+**id, 100,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 529 | 201 | 617 | 479 | 713 | 1,189 | 16,037 | 42 | 676 | 32 |
+| heads | 435 | 183 | 411 | 230 | 597 | 1,093 | 15,606 | 39 | 510 | 54 |
+| flat | 380 | 248 | 360 | 181 | 498 | 1,028 | 16,988 | 41 | 483 | 53 |
+
+**num, 100,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 444 | 166 | 476 | 395 | 672 | 1,026 | 29,979 | 34 | 561 | 32 |
+| heads | 310 | 136 | 255 | 207 | 425 | 788 | 32,933 | 33 | 404 | 39 |
+| flat | 292 | 177 | 223 | 167 | 334 | 631 | 28,283 | 31 | 358 | 42 |
+
+**id, 300,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 665 | 188 | 912 | 707 | 918 | 1,672 | 23,285 | 39 | 992 | 32 |
+| heads | 476 | 154 | 554 | 292 | 660 | 1,389 | 21,095 | 44 | 687 | 46 |
+| flat | 416 | 211 | 506 | 225 | 690 | 1,480 | 16,213 | 43 | 570 | 44 |
+
+**num, 300,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 548 | 155 | 720 | 648 | 750 | 1,359 | 22,425 | 38 | 914 | 32 |
+| heads | 315 | 103 | 361 | 283 | 392 | 1,467 | 20,024 | 38 | 604 | 32 |
+| flat | 303 | 133 | 375 | 208 | 339 | 1,726 | 34,846 | 43 | 460 | 32 |
+
+**id, 1,000,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 1,079 | 220 | 1,506 | 1,259 | 1,565 | 3,022 | 17,832 | 49 | 1,600 | 32 |
+| heads | 675 | 264 | 865 | 431 | 975 | 1,892 | 33,795 | 56 | 2,175 | 49 |
+| flat | 446 | 224 | 684 | 278 | 887 | 1,827 | 29,598 | 49 | 741 | 48 |
+
+**num, 1,000,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 882 | 262 | 1,277 | 1,077 | 1,310 | 3,699 | 18,272 | 51 | 1,834 | 32 |
+| heads | 451 | 132 | 691 | 419 | 629 | 1,515 | 41,514 | 43 | 2,256 | 34 |
+| flat | 364 | 190 | 583 | 334 | 496 | 3,105 | 24,237 | 53 | 658 | 37 |
+
+**id, 10,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 625 | 214 | 388 | 304 | 797 | 857 | 8,997 | 53 | 478 | 31 |
+| heads | 555 | 266 | 281 | 199 | 788 | 742 | 14,885 | 54 | 444 | 46 |
+| flat | 557 | 383 | 350 | 211 | 548 | 600 | 9,379 | 51 | 579 | 39 |
+
+**num, 10,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 295 | 120 | 278 | 248 | 327 | 537 | 8,356 | 53 | 340 | 33 |
+| heads | 250 | 128 | 192 | 161 | 325 | 452 | 14,315 | 38 | 288 | 31 |
+| flat | 484 | 321 | 178 | 148 | 317 | 390 | 8,744 | 44 | 422 | 29 |
+
+**id, 30,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 518 | 276 | 414 | 350 | 741 | 909 | 10,458 | 41 | 613 | 32 |
+| heads | 584 | 111 | 349 | 197 | 726 | 867 | 19,280 | 44 | 392 | 51 |
+| flat | 467 | 373 | 325 | 184 | 623 | 886 | 12,209 | 46 | 632 | 46 |
+
+**num, 30,000 keys** (nanoseconds per operation, bytes per key)
+
+| Tree | insert | insertSorted | get | miss | delete | range10 | range1000 | walk | mix | bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain | 479 | 234 | 364 | 305 | 594 | 774 | 17,067 | 43 | 568 | 32 |
+| heads | 377 | 71 | 262 | 185 | 423 | 680 | 20,717 | 40 | 332 | 35 |
+| flat | 359 | 257 | 218 | 165 | 392 | 577 | 13,455 | 43 | 484 | 37 |
 
 ## Where a WebAssembly call spends its time
 

@@ -7,7 +7,7 @@ Read in January 2027. **How well it was checked** matters here: "read" means we 
 | Idea | What it does | Fits JavaScript? | Checked |
 |---|---|---|---|
 | Heads (key starts inline) | Keeps the first bytes of each key next to each other as a number. Most comparisons never touch the key itself | **Yes, works well.** In `heads`, `flat` and the C tree | [B-Trees Are Back](https://dl.acm.org/doi/10.1145/3709664), 2025: summary |
-| Prefix truncation | Skips the beginning that all keys in a node share | **Yes.** In the same trees. Too little gain so far with long shared beginnings | same |
+| Prefix truncation | Skips the beginning that all keys in a node share | **Yes.** In the same trees. No gain for long shared beginnings at 100,000 keys, some at a million | same |
 | Hints, fingerprints, dense leaves | The paper's other three ideas. It calls prefix truncation, heads and hints generally useful | Hints: yes, not tried. Fingerprints: a `Map` does that job better in JavaScript | same |
 | Counting with SIMD | Compares many keys at once and counts the smaller ones, so the processor has nothing to guess | Only in WebAssembly. Helped numbers (lookup 277 to 190 ns), not ids | [bbtree](https://github.com/XiangpengHao/bbtree): read |
 | Gaps in nodes | Empty places between keys, filled with copies, so inserts move less | Yes in theory, but moving 32 numbers is cheap. Not tried | [BS-tree](https://arxiv.org/html/2505.01180v2): read |

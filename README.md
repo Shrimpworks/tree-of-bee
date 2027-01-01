@@ -28,12 +28,25 @@ Nanoseconds per operation, lower is better. All of these are complete trees: the
 | `avl` | 4,323 | 3,690 | 5,846 | 5,043 |
 | `sorted` | 2,035 | 2,274 | 2,810 | 2,731 |
 | `plain` | 1,228 | 1,660 | 1,791 | 1,924 |
-| `heads` | 723 | 1,029 | 1,145 | 3,013 (one odd result, not explained) |
+| `heads` | 723 | 1,029 | 1,145 | 3,013 (slow every time, [not explained yet](docs/plan.md)) |
 | `flat` | 496 | 777 | 978 | 816 |
 | `wasm` | 632 | 867 | 791 | 903 |
 | `native` | 463 | 843 | 830 | 864 |
 
 Small differences mean nothing here: treat anything under about 15% as equal. All numbers are in [measured](measured/README.md).
+
+**No version wins everywhere**, so there is room for more than one. Lookup and insert of ids, by size:
+
+| Keys | `plain` | `heads` | `flat` | Best pick |
+|---:|---:|---:|---:|---|
+| 100 | 401 / 838 | 446 / 1,341 | 406 / 1,334 | `plain` |
+| 1,000 | 273 / 451 | 203 / 427 | 204 / 473 | `heads` |
+| 10,000 | 388 / 625 | 281 / 555 | 350 / 557 | `heads` |
+| 100,000 | 617 / 529 | 411 / 435 | 360 / 380 | `flat`, by a little |
+| 300,000 | 912 / 665 | 554 / 476 | 506 / 416 | `flat`, by a little |
+| 1,000,000 | 1,506 / 1,079 | 865 / 675 | 684 / 446 | `flat` |
+
+These come from another run than the tables above, so they differ a little.
 
 ## What helped
 
@@ -51,6 +64,11 @@ Small differences mean nothing here: treat anything under about 15% as equal. Al
 - **A separate copy of the code for each type of key** (`copies`). Helps mixed keys, but `heads` does better without that trick.
 - **Key starts when keys share long beginnings** (`path`, like `customers/eu-west/000123/orders/…`). At 100,000 keys `heads` and `flat` do no better than `plain`. At a million they do.
 - **Sorting only when needed** (`lazy`). Great until you mix reading and writing: 75,000 ns per operation at 100,000 ids, against 500 for the trees.
+
+Two attempts to fix those long shared beginnings in `heads`, both removed again:
+
+- **Skipping what the keys in a leaf share right now**, instead of what its separators share. Lookups stayed the same and inserts got about 20% slower. The ties are higher up in the tree, not in the leaves.
+- **A second number with the next six characters**, only used on a tie. That was slower for everything, also for ids: lookups about 25 to 35%. It takes 20 bytes more per key too.
 
 ## Limits
 

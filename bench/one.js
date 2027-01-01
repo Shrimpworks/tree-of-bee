@@ -99,12 +99,26 @@ result.sum = [...sums][0]
 sums = null
 for (const p of phases) if (all[0][p]) { const v = all.map(t => t[p][0] / t[p][1]); result.ns[p] = median(v); (result.spread = result.spread || {})[p] = (Math.max(...v) - Math.min(...v)) / median(v) }
 
-// Memory of the tree alone: the documents and their keys exist already
-const used = () => { global.gc(); global.gc(); const m = process.memoryUsage(); return m.heapUsed + m.arrayBuffers }
-const before = used()
-const trees = []
-for (let j = 0; j < repeat; j++) { const t = make(name); for (let i = 0; i < n; i++) t.insert(d.keys[i], d.docs[i]); trees.push(t) }
-const extra = trees.reduce((s, t) => s + (t.extraBytes ? t.extraBytes() : 0), 0)
-result.bytes = (used() - before + extra) / (n * repeat)
-result.bytesCheck = trees.length
-console.log(JSON.stringify(result))
+// Memory of the tree alone: the documents and their keys exist already.
+// Typed arrays are freed a little later than other things, so wait until nothing changes any more
+const pause = () => new Promise(resolve => setTimeout(resolve, 50))
+async function used () {
+  let last = -1
+  for (let i = 0; i < 20; i++) {
+    global.gc(); await pause(); global.gc()
+    const m = process.memoryUsage(); const now = m.heapUsed + m.arrayBuffers
+    if (Math.abs(now - last) < 1000) return now
+    last = now
+  }
+  return last
+}
+async function memory () {
+  const before = await used()
+  const trees = []
+  for (let j = 0; j < repeat; j++) { const t = make(name); for (let i = 0; i < n; i++) t.insert(d.keys[i], d.docs[i]); trees.push(t) }
+  const extra = trees.reduce((s, t) => s + (t.extraBytes ? t.extraBytes() : 0), 0)
+  result.bytes = (await used() - before + extra) / (n * repeat)
+  result.bytesCheck = trees.length // keeps the trees alive until here
+  console.log(JSON.stringify(result))
+}
+memory()

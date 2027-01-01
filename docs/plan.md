@@ -4,18 +4,23 @@ Plain JavaScript first. The idea is to offer a choice, because no version wins e
 
 | Version | For | Now |
 |---|---|---|
-| Simple | Small indexes, least memory and least code | `plain` |
-| Fast | Most uses | `heads` |
-| Big | Hundreds of thousands of keys and up | `flat` |
+| Simple | Up to a few hundred keys, long keys with shared beginnings, least memory and least code | `plain` |
+| Fast | About a thousand keys to a hundred thousand | `heads` |
+| Big | From about a hundred thousand keys. Clearly better at a million | `flat` |
 | Any of them with a `Map` | Mostly exact lookups, memory to spare | `heads+map` |
+
+## Done
+
+- Found from which size each version wins: see the table in the [README](../README.md)
+- Tried two fixes for long shared beginnings. Neither helped
 
 ## Next
 
-1. Find from which size `flat` really wins. So far it was only measured with 100,000 and 1,000,000 keys.
-2. Fix keys with long shared beginnings, where the clever versions gain nothing at 100,000 keys.
-3. Build from sorted keys in one go, for opening a database.
-4. Measure in browsers: Chromium, Firefox and Safari's engine.
-5. One small API for all versions, then decide on a name and whether to publish.
+1. Find out why `heads` is slow in the app-like mix with a million numbers or ids. `flat` takes 650 to 750 ns there, `heads` more than 2,000.
+2. Build from sorted keys in one go, for opening a database.
+3. Measure in browsers: Chromium, Firefox and Safari's engine.
+4. One small API for all versions. Decide then whether a tree can switch by itself as it grows, or the user picks.
+5. Decide on a name and whether to publish.
 
 ## Later, maybe
 
