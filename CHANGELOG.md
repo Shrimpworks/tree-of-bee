@@ -2,6 +2,10 @@
 
 Until 1.0.0, a new version can change how something is used. If so, it says that here.
 
+## 0.1.1
+
+The same code as 0.1.0. The first version that GitHub publishes by itself, so npm shows which commit it was built from.
+
 ## 0.1.0
 
 The first version.

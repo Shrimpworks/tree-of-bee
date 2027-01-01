@@ -2,6 +2,7 @@
 
 **A `Map` that keeps its keys sorted, and grows up with your data.**
 
+[![npm](https://img.shields.io/npm/v/tree-of-bee)](https://www.npmjs.com/package/tree-of-bee)
 [![Tests](https://github.com/Shrimpworks/tree-of-bee/actions/workflows/test.yml/badge.svg)](https://github.com/Shrimpworks/tree-of-bee/actions/workflows/test.yml)
 ![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![Types included](https://img.shields.io/badge/types-included-blue)
