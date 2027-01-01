@@ -68,7 +68,7 @@ These come from another run than the tables above, so they differ a little.
 Two attempts to fix those long shared beginnings in `heads`, both removed again:
 
 - **Skipping what the keys in a leaf share right now**, instead of what its separators share. Lookups stayed the same and inserts got about 20% slower. The ties are higher up in the tree, not in the leaves.
-- **A second number with the next six characters**, only used on a tie. That was slower for everything, also for ids: lookups about 25 to 35%. It takes 20 bytes more per key too.
+- **A second number with the next six characters**, only used on a tie. That was slower for everything, also for ids: lookups about 25% for long keys and 40% for ids. It takes 20 bytes more per key too.
 
 ## Limits
 
