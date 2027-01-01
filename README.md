@@ -8,7 +8,7 @@
 ![Types included](https://img.shields.io/badge/types-included-blue)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-You use it like a `Map`, but it can also give you everything between two keys, the first, the last, or the next ten. With a million text keys, looking up, adding and deleting are **2.4 to 3 times faster than in [`sorted-btree`](https://github.com/qwertie/btree-typescript)**, a popular B+tree for JavaScript.
+You use it like a `Map`, but it can also give you everything between two keys, the first, the last, or the next ten. With a million text keys, looking up, adding and deleting are **roughly 2 to 4 times faster than in [`sorted-btree`](https://github.com/qwertie/btree-typescript)**, a popular B+tree for JavaScript. That holds in Node and in the engines of Chrome, Firefox and Safari.
 
 - **You already know it.** `get`, `set`, `has`, `delete`, `size` and loops work like in a `Map`
 - **Tunes itself.** Changes into another kind of tree when you have a lot of keys
@@ -46,7 +46,7 @@ for (const [score, name] of scores) {
 
 ## How fast?
 
-Time per operation with **1,000,000 text keys**, in nanoseconds. Lower is better.
+Time per operation in Node with **1,000,000 text keys**, in nanoseconds. Lower is better.
 
 | | Add | Look up | Delete | Read 10 in order |
 |---|---:|---:|---:|---:|
@@ -142,16 +142,29 @@ Nanoseconds per operation, lower is better. The fastest sorted one is in bold. E
 |  | `js-sdsl` | 979 | 154 | 1,251 | 1,365 | 6,536 | 125 | 2,277 |
 |  | `Map` | 195 | 197 | 272 | 171 | – | – | – |
 
+**In browsers:** how many times faster than `sorted-btree`, with 1,000,000 text keys
+
+| | System | Add | Look up | Delete | Read 10 in order |
+|---|---|---:|---:|---:|---:|
+| Chromium (Chrome, Edge) | Linux | 1.8× | 1.9× | 1.7× | 1.4× |
+|  | Mac | 2.5× | 2.3× | 2.7× | 1.3× |
+| Firefox | Linux | 3.5× | 2.8× | 2.7× | 1.4× |
+|  | Mac | 4.1× | 3.3× | 3.3× | 1.7× |
+| WebKit (Safari's engine) | Linux | 3.9× | 2.9× | 2.9× | 1.5× |
+|  | Mac | 6.4× | 2.6× | 3.6× | 1.8× |
+
+With fewer keys the lead is smaller here too. [All browser numbers](measured/browsers.md).
+
 What stands out:
 
-- **Looking up is fastest here** at every size, and the lead grows with the number of keys.
+- **The lead grows with the number of keys.** In Node, looking up is fastest here at every size.
 - **Going through everything** is quicker in `sorted-btree`, and it uses less memory for text: 35 bytes per key instead of about 50.
 - **Keys that arrive in order** mostly go into `js-sdsl` fastest from 100,000 keys on. Give them to `new TreeOfBee(pairs)` if you have them all at once.
-- **Small trees with text keys** are close: `js-sdsl` adds and deletes a little faster with 1,000 keys.
+- **Small trees are close.** With 1,000 keys, `js-sdsl` is sometimes a little faster, also in browsers.
 - **Long keys with the same beginning**, like `customers/eu-west/000123`, gain less.
 - **Several types of key in one app** slow the others down, but hardly Tree of Bee. Every package here saw only one type, which is what suits the others best.
 
-Measured in January 2027 with Node 22.24 on one cloud machine (Intel Xeon, 2.1 GHz), `sorted-btree` 2.2.1 and `js-sdsl` 4.4.2. These are medians of 3 to 5 rounds, and differences under about 15% mean little. We checked that it works in Chromium, but didn't measure speed in browsers yet.
+Measured in January 2027 with Node 22.24 on one cloud machine (Intel Xeon, 2.1 GHz), `sorted-btree` 2.2.1 and `js-sdsl` 4.4.2. These are medians of 3 to 5 rounds, and differences under about 15% mean little. The browsers ran on GitHub's shared machines: Chromium 161, Firefox 162 and WebKit 27.2.
 
 [All measurements](measured/README.md) · [The experiments](docs/experiments.md) · [Research and sources](docs/research.md) · [Plan](docs/plan.md) · [Changelog](https://github.com/Shrimpworks/tree-of-bee/blob/main/CHANGELOG.md)
 
@@ -161,6 +174,7 @@ Measured in January 2027 with Node 22.24 on one cloud machine (Intel Xeon, 2.1 G
 git clone https://github.com/Shrimpworks/tree-of-bee && cd tree-of-bee
 npm install
 npm test              # random work on every version, every answer compared with a plain sorted list
+npm run test:browser  # the API in Chromium, Firefox and WebKit, after: npx playwright install
 npm run test:package  # installs the package like a user would, and checks the types
 npm run bench -- --trees bee,sorted-as-is,sdsl --kinds id --sizes 100000
 ```

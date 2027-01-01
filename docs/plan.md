@@ -18,14 +18,14 @@ Plain JavaScript first. No version wins everywhere, so `auto` picks one by the n
 - Ranges that search once instead of twice, and adding keys in order without searching
 - Tried keeping values per node in `big`. Ranges got about 30% faster, but mixed use about half as fast, so no
 - An API like `Map`, and switching by itself
+- Measured in browsers: see [the numbers](../measured/browsers.md). Switching at 100,000 keys suits them too
 - Published on npm in January 2027: see [Releasing](releasing.md)
 
 ## Next
 
-1. Measure in browsers: Chromium, Firefox and Safari's engine. The sizes at which `auto` switches come from Node.
-2. Let `auto` stay with `simple` for long keys with shared beginnings, if that can be seen cheaply.
-3. Several values per key, which NeDB needs for indexes that aren't unique.
-4. Make `forEach` faster, and use less memory for text.
+1. Let `auto` stay with `simple` for long keys with shared beginnings, if that can be seen cheaply.
+2. Several values per key, which NeDB needs for indexes that aren't unique.
+3. Make `forEach` faster, and use less memory for text.
 
 ## Later, maybe
 
