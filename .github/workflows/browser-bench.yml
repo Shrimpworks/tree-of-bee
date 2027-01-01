@@ -1,0 +1,38 @@
+# Measures the speed in browsers. Start it by hand, or push to the branch browser-bench.
+# These machines are shared, so compare within one run, and only trust large differences.
+name: Browser benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [browser-bench]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04, macos-15]
+        browser: [chromium, firefox, webkit]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install the browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Test the API in it
+        run: node browser/run.js test ${{ matrix.browser }}
+      - name: Measure
+        run: node browser/run.js bench ${{ matrix.browser }}

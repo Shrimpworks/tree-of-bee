@@ -47,13 +47,17 @@
   "scripts": {
     "test": "node test-api.js && node check.js plain heads flat auto bee",
     "test:package": "node scripts/test-package.js",
+    "test:browser": "node browser/run.js test",
     "test:all": "npm run build && npm run test:package && node test-api.js && node check.js",
     "build": "node native/build.js",
-    "bench": "node bench/run.js"
+    "bench": "node bench/run.js",
+    "bench:browser": "node browser/run.js bench"
   },
   "devDependencies": {
     "@seald-io/binary-search-tree": "1.0.3",
+    "esbuild": "0.28.2",
     "js-sdsl": "4.4.2",
+    "playwright": "1.66.1",
     "sorted-btree": "2.2.1",
     "typescript": "5.9.3"
   }

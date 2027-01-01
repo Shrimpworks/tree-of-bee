@@ -1,2 +1,3 @@
 native/out/
 node_modules/
+browser/results.jsonl
