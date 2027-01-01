@@ -2,7 +2,7 @@
 // NeDB sorts by type first: undefined, null, number, string, boolean, date, array, object.
 // So one sorted tree can just as well be a row of trees, each made for its own type of key.
 // This turns trees that only know numbers or strings into a complete one
-const { PlainTree } = require('./plain')
+const { PlainTree, NONE } = require('./plain')
 const SLOTS = 6
 
 function slotOf (k) {
@@ -46,27 +46,22 @@ class SplitTree {
     if (!t.insert(k, value)) t.replace(k, value)
   }
 
-  // Keys and values in a range, in either direction, at most `limit`. `keys` can be null, or true for pairs.
-  // A date comes back as a new Date
-  collect (b, reverse, limit, keys, values) {
-    const lowName = '$gt' in b ? '$gt' : '$gte' in b ? '$gte' : null
-    const highName = '$lte' in b ? '$lte' : '$lt' in b ? '$lt' : null
-    const from = lowName ? slotOf(b[lowName]) : 0
-    const to = highName ? slotOf(b[highName]) : SLOTS - 1
+  // Keys and values in a range, see plain.js. A date comes back as a new Date
+  collect (low, lowMode, high, highMode, reverse, limit, keys, values) {
+    const from = lowMode === NONE ? 0 : slotOf(low)
+    const to = highMode === NONE ? SLOTS - 1 : slotOf(high)
     if (from === to && from !== 4) { // nearly always
       const t = this.slots[from]
-      if (t !== null) t.collect(b, reverse, limit, keys, values)
+      if (t !== null) t.collect(low, lowMode, high, highMode, reverse, limit, keys, values)
       return
     }
     for (let j = from; j <= to; j++) {
       const s = reverse ? from + to - j : j
       const t = this.slots[s]
       if (t === null) continue
-      const c = {}
-      if (lowName && s === from) c[lowName] = s === 4 ? b[lowName].getTime() : b[lowName]
-      if (highName && s === to) c[highName] = s === 4 ? b[highName].getTime() : b[highName]
       const before = values.length
-      t.collect(c, reverse, limit - before, keys, values)
+      const a = s === from ? lowMode : NONE; const b = s === to ? highMode : NONE
+      t.collect(a !== NONE && s === 4 ? low.getTime() : low, a, b !== NONE && s === 4 ? high.getTime() : high, b, reverse, limit - before, keys, values)
       if (keys && s === 4) for (let i = before; i < values.length; i++) { if (keys === true) values[i][0] = new Date(values[i][0]); else keys[i] = new Date(keys[i]) }
       if (values.length >= limit) return
     }

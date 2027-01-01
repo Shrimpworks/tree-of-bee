@@ -121,7 +121,7 @@ class Bee {
   insert (key, value) { return this.t.insert(key, value) }
   delete (key) { return this.t.delete(key) }
   walk (fn) { this.t.forEach(v => { fn(v) }) }
-  range (b) { const r = {}; for (const name in b) r[name.slice(1)] = b[name]; return this.t.range(r) }
+  range (b) { if (b.$gte !== undefined && b.$lt !== undefined) return this.t.range({ gte: b.$gte, lt: b.$lt }); const r = {}; for (const name in b) r[name.slice(1)] = b[name]; return this.t.range(r) }
 }
 
 const map = () => new JustMap()

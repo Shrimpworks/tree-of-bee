@@ -9,8 +9,8 @@ class Node {
   constructor (leaf) {
     this.n = 0 // number of keys
     this.leaf = leaf
-    this.keys = new Array(CAP).fill(undefined)
-    this.refs = new Array(leaf ? CAP : CAP + 1).fill(undefined) // values in a leaf, children elsewhere
+    this.keys = new Array(CAP)
+    this.refs = new Array(leaf ? CAP : CAP + 1) // values in a leaf, children elsewhere
     this.prev = null
     this.next = null
   }
@@ -24,7 +24,7 @@ class PlainTree {
   }
 
   clear () {
-    this.root = new Node(true)
+    this.root = this.tail = new Node(true) // tail is the last leaf
     this.size = 0
     this.kind = EMPTY
   }
@@ -76,6 +76,13 @@ class PlainTree {
     if (kind !== this.kind) this.kind = this.kind === EMPTY ? kind : ANY
     const simple = this.kind !== ANY
 
+    // Keys that arrive in order go straight to the end
+    const tail = this.tail; const n = tail.n
+    if (n > 0 && n < CAP && (simple ? key > tail.keys[n - 1] : this.compare(key, tail.keys[n - 1]) > 0)) {
+      tail.keys[n] = key; tail.refs[n] = value; tail.n++; this.size++
+      return true
+    }
+
     if (this.root.n === CAP) {
       const root = new Node(false)
       root.refs[0] = this.root
@@ -116,7 +123,7 @@ class PlainTree {
       r.n = CAP - h
       sep = r.keys[0]
       r.next = l.next; r.prev = l
-      if (r.next) r.next.prev = r
+      if (r.next) r.next.prev = r; else this.tail = r
       l.next = r
     } else {
       h = edge ? CAP - 2 : CAP >> 1
@@ -151,7 +158,7 @@ class PlainTree {
 
   _drop (x, path, at) {
     if (x.prev) x.prev.next = x.next
-    if (x.next) x.next.prev = x.prev
+    if (x.next) x.next.prev = x.prev; else this.tail = x.prev
     let d = path.length - 1
     while (path[d].n === 0) d-- // its only child is gone, so this one goes too
     const p = path[d]; const i = at[d]
@@ -173,7 +180,16 @@ class PlainTree {
   // Gives a key that is there another value
   replace (key, value) { const { leaf, i } = this._seek(key, false); leaf.refs[i] = value }
   _key (x, i) { return x.keys[i] }
-  collect (b, reverse, limit, keys, values) { collect(this, b, reverse, limit, keys, values) }
+  // Where a range ends in this leaf, or -1 if it goes on after it
+  _end (x, high, include) {
+    const simple = this._simple(high); const last = x.keys[x.n - 1]
+    if (x.n === 0 || (simple ? last < high : this.compare(last, high) < 0)) return -1
+    return include ? this._upper(x, high, simple) : this._lower(x, high, simple)
+  }
+
+  // Where it starts in this leaf. 0 can mean that it starts before it
+  _start (x, low, after) { const simple = this._simple(low); return after ? this._upper(x, low, simple) : this._lower(x, low, simple) }
+  collect (low, lowMode, high, highMode, reverse, limit, keys, values) { collect(this, low, lowMode, high, highMode, reverse, limit, keys, values) }
   range (b, out) { return scan(this, b, out) }
   walk (fn) { walk(this, fn) }
 
@@ -205,6 +221,7 @@ class PlainTree {
       before = x
       level.push(x); seps.push(x.keys[0])
     }
+    this.tail = before
     while (level.length > 1) {
       const up = []; const upSeps = []
       for (let at = 0; at < level.length; at += FILL) {
@@ -233,33 +250,40 @@ function scan (tree, b, out) {
   }
 }
 
-// The same with keys, a limit, and in either direction. `keys` can be null, or true to get [key, value] pairs in `values`
-function collect (tree, b, reverse, limit, keys, values) {
-  if (limit <= 0 || empty(tree, b)) return
-  let { x, i, endLeaf, end } = ends(tree, b)
-  if (reverse) {
-    const startLeaf = x; const start = i
-    x = endLeaf; i = end
-    for (;;) {
-      const stop = x === startLeaf ? start : 0
-      while (i-- > stop) {
-        if (keys === true) values.push([tree._key(x, i), x.refs[i]])
-        else { if (keys) keys.push(tree._key(x, i)); values.push(x.refs[i]) }
-        if (--limit === 0) return
-      }
-      if (x === startLeaf || x.prev === null) return
-      x = x.prev; i = x.n
-    }
-  }
+// The same with keys, a limit, and in either direction. `keys` can be null, or true to get [key, value] pairs in `values`.
+// The limits come as a key and a mode: NONE, WITH that key, or WITHOUT it
+const NONE = 0; const WITH = 1; const WITHOUT = 2
+function collect (tree, low, lowMode, high, highMode, reverse, limit, keys, values) {
+  if (limit <= 0) return
+  if (reverse) return collectDown(tree, low, lowMode, high, highMode, limit, keys, values)
+  let x, i = 0
+  if (lowMode === NONE) { x = tree.root; while (!x.leaf) x = x.refs[0] } else ({ leaf: x, i } = tree._seek(low, lowMode === WITHOUT))
   for (;;) {
-    const stop = x === endLeaf ? end : x.n
+    // Only the last node needs to know where the range ends
+    const end = highMode === NONE ? -1 : tree._end(x, high, highMode === WITH)
+    const stop = end < 0 ? x.n : end
     for (; i < stop; i++) {
       if (keys === true) values.push([tree._key(x, i), x.refs[i]])
       else { if (keys) keys.push(tree._key(x, i)); values.push(x.refs[i]) }
       if (--limit === 0) return
     }
-    if (x === endLeaf || x.next === null) return
+    if (end >= 0 || x.next === null) return
     x = x.next; i = 0
+  }
+}
+
+function collectDown (tree, low, lowMode, high, highMode, limit, keys, values) {
+  let x, i
+  if (highMode === NONE) { x = tree.root; while (!x.leaf) x = x.refs[x.n]; i = x.n } else ({ leaf: x, i } = tree._seek(high, highMode === WITH))
+  for (;;) {
+    const start = lowMode === NONE ? 0 : tree._start(x, low, lowMode === WITHOUT)
+    while (i-- > start) {
+      if (keys === true) values.push([tree._key(x, i), x.refs[i]])
+      else { if (keys) keys.push(tree._key(x, i)); values.push(x.refs[i]) }
+      if (--limit === 0) return
+    }
+    if (start > 0 || x.prev === null) return
+    x = x.prev; i = x.n
   }
 }
 
@@ -287,4 +311,4 @@ function walk (tree, fn) {
   for (; x; x = x.next) for (let i = 0; i < x.n; i++) fn(x.refs[i])
 }
 
-module.exports = { PlainTree, scan, collect, walk, CAP }
+module.exports = { PlainTree, scan, collect, walk, CAP, NONE, WITH, WITHOUT }

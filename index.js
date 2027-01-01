@@ -1,5 +1,5 @@
 'use strict'
-const { PlainTree } = require('./trees/plain')
+const { PlainTree, NONE, WITH, WITHOUT } = require('./trees/plain')
 const { NumTree } = require('./trees/num')
 const { StrTree } = require('./trees/str')
 const { FlatNum, FlatStr } = require('./trees/flat')
@@ -18,17 +18,11 @@ const versions = {
 
 const MISSING = {}
 
-// From { gte, lt } to what the trees use. A side that is undefined has no limit
-function bounds (range) {
-  const b = {}
-  if (range) {
-    if (range.gt !== undefined) b.$gt = range.gt
-    else if (range.gte !== undefined) b.$gte = range.gte
-    if (range.lte !== undefined) b.$lte = range.lte
-    else if (range.lt !== undefined) b.$lt = range.lt
-  }
-  return b
-}
+// From { gte, lt } to a key and a mode for both sides. A side that is undefined has no limit
+const lowMode = range => !range ? NONE : range.gt !== undefined ? WITHOUT : range.gte !== undefined ? WITH : NONE
+const highMode = range => !range ? NONE : range.lte !== undefined ? WITH : range.lt !== undefined ? WITHOUT : NONE
+const lowOf = (range, mode) => mode === NONE ? undefined : mode === WITH ? range.gte : range.gt
+const highOf = (range, mode) => mode === NONE ? undefined : mode === WITH ? range.lte : range.lt
 
 function limitOf (range) {
   if (!range || range.limit === undefined) return Infinity
@@ -73,7 +67,8 @@ class TreeOfBee {
 
   range (range) {
     const pairs = []
-    this._tree.collect(bounds(range), !!(range && range.reverse), limitOf(range), true, pairs)
+    const from = lowMode(range); const to = highMode(range)
+    this._tree.collect(lowOf(range, from), from, highOf(range, to), to, !!(range && range.reverse), limitOf(range), true, pairs)
     return pairs
   }
 
@@ -83,18 +78,19 @@ class TreeOfBee {
   // Takes a few at a time. After a change to the tree it takes new ones, starting from where it was.
   // So like with a Map, keys removed during a loop don't come up any more, and new ones further on do
   * _each (range, pick) {
-    const b = bounds(range); const reverse = !!(range && range.reverse)
+    let from = lowMode(range); let to = highMode(range); const reverse = !!(range && range.reverse)
+    let low = lowOf(range, from); let high = highOf(range, to)
     let left = limitOf(range); let size = 16
     while (left > 0) {
       const keys = []; const values = []; const ask = Math.min(size, left); const changes = this._changes
-      this._tree.collect(b, reverse, ask, keys, values)
+      this._tree.collect(low, from, high, to, reverse, ask, keys, values)
       let i = 0
       while (i < values.length && changes === this._changes) { yield pick(keys[i], values[i]); i++ }
       const changed = changes !== this._changes
       if (!changed && values.length < ask) return
       left -= i
       size = changed ? 16 : Math.min(size * 4, 1024)
-      if (reverse) { delete b.$lte; b.$lt = keys[i - 1] } else { delete b.$gte; b.$gt = keys[i - 1] }
+      if (reverse) { high = keys[i - 1]; to = WITHOUT } else { low = keys[i - 1]; from = WITHOUT }
     }
   }
 
@@ -105,16 +101,16 @@ class TreeOfBee {
 
   // The same as _each, without the cost of a generator
   forEach (fn, thisArg) {
-    const b = {}; let size = 16
+    let low; let from = NONE; let size = 16
     for (;;) {
       const keys = []; const values = []; const changes = this._changes
-      this._tree.collect(b, false, size, keys, values)
+      this._tree.collect(low, from, undefined, NONE, false, size, keys, values)
       let i = 0
       while (i < values.length && changes === this._changes) { fn.call(thisArg, values[i], keys[i], this); i++ }
       const changed = changes !== this._changes
       if (!changed && values.length < size) return
       size = changed ? 16 : Math.min(size * 4, 1024)
-      b.$gt = keys[i - 1]
+      low = keys[i - 1]; from = WITHOUT
     }
   }
 

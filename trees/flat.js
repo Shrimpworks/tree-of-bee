@@ -9,6 +9,7 @@
 const F = 50; const I = 100 // size of a node, in decimals and in whole numbers
 const CAP = 31
 const N = 62; const SKIP = 63; const REF = 64; const NEXT = 96; const PREV = 97
+const { NONE, WITH, WITHOUT } = require('./plain')
 const { head } = require('./str')
 const WORTH = 3
 const FILL = 24 // keys per node when building in one go
@@ -68,7 +69,7 @@ class Flat {
     this.freeIds = []
     this.size = 0
     this.height = 0 // steps from the root to a leaf
-    this.root = this._node()
+    this.root = this.tail = this._node() // tail is the last leaf
   }
 
   _room (nodes) {
@@ -109,7 +110,7 @@ class Flat {
     if (leaf) {
       const next = R[l * I + NEXT]
       R[r * I + NEXT] = next; R[r * I + PREV] = l; R[l * I + NEXT] = r
-      if (next >= 0) R[next * I + PREV] = r
+      if (next >= 0) R[next * I + PREV] = r; else this.tail = r
     }
     const n = R[p * I + N]; const pf = p * F; const pi = p * I + REF
     for (let j = n; j > i; j--) { K[pf + j] = K[pf + j - 1]; R[pi + j + 1] = R[pi + j] }
@@ -145,7 +146,7 @@ class Flat {
     const K = this.K; const R = this.R
     const next = R[x * I + NEXT]; const prev = R[x * I + PREV]
     if (prev >= 0) R[prev * I + NEXT] = next
-    if (next >= 0) R[next * I + PREV] = prev
+    if (next >= 0) R[next * I + PREV] = prev; else this.tail = prev
     this.freeNodes.push(x)
     let d = path.length - 1
     while (R[path[d] * I + N] === 0) this.freeNodes.push(path[d--])
@@ -169,39 +170,47 @@ class Flat {
   // Gives a key that is there another value
   replace (key, value) { const x = this._seek(key, false); this.values[this.R[x * I + REF + this.found]] = value }
 
-  // Keys and values in a range, in either direction. `keys` can be null, or true to get [key, value] pairs in `values`
-  collect (b, reverse, limit, keys, values) {
-    const low = '$gt' in b ? b.$gt : b.$gte; const high = '$lte' in b ? b.$lte : b.$lt
-    if (limit <= 0 || (low !== undefined && high !== undefined && low > high)) return
-    let x, i, last, end
-    if (low !== undefined) { x = this._seek(low, '$gt' in b); i = this.found } else { x = this._edge(false); i = 0 }
-    if (high !== undefined) { last = this._seek(high, '$lte' in b); end = this.found } else { last = this._edge(true); end = this.R[last * I + N] }
+  // Keys and values in a range, see plain.js
+  collect (low, lowMode, high, highMode, reverse, limit, keys, values) {
+    if (limit <= 0) return
     const R = this.R
+    let x; let i = 0
     if (reverse) {
-      const startLeaf = x; const start = i
-      x = last; i = end
+      if (highMode === NONE) { x = this.tail; i = R[x * I + N] } else { x = this._seek(high, highMode === WITH); i = this.found }
       while (x >= 0) {
-        const stop = x === startLeaf ? start : 0
-        while (i-- > stop) {
+        const start = lowMode === NONE ? 0 : this._start(x, low, lowMode === WITHOUT)
+        while (i-- > start) {
           if (keys === true) values.push([this._key(x, i), this.values[R[x * I + REF + i]]])
           else { if (keys) keys.push(this._key(x, i)); values.push(this.values[R[x * I + REF + i]]) }
           if (--limit === 0) return
         }
-        if (x === startLeaf) return
-        x = R[x * I + PREV]; i = R[x * I + N]
+        if (start > 0) return
+        x = R[x * I + PREV]
+        if (x >= 0) i = R[x * I + N]
       }
       return
     }
+    if (lowMode === NONE) x = this._edge(false)
+    else { x = this._seek(low, lowMode === WITHOUT); i = this.found }
     while (x >= 0) {
-      const stop = x === last ? end : R[x * I + N]
+      const n = R[x * I + N]
+      const end = highMode === NONE || n === 0 || this._key(x, n - 1) < high ? -1 : this._start(x, high, highMode === WITH)
+      const stop = end < 0 ? n : end
       for (; i < stop; i++) {
         if (keys === true) values.push([this._key(x, i), this.values[R[x * I + REF + i]]])
         else { if (keys) keys.push(this._key(x, i)); values.push(this.values[R[x * I + REF + i]]) }
         if (--limit === 0) return
       }
-      if (x === last) return
+      if (end >= 0) return
       x = R[x * I + NEXT]; i = 0
     }
+  }
+
+  // The first place in a leaf that is not below this key, or the first above it
+  _start (x, key, after) {
+    let lo = 0; let hi = this.R[x * I + N]
+    while (lo < hi) { const m = (lo + hi) >> 1; const k = this._key(x, m); if (k < key || (after && k === key)) lo = m + 1; else hi = m }
+    return lo
   }
 
   range (b, out) {
@@ -237,6 +246,7 @@ class Flat {
       if (x > 0) { this.R[r + PREV] = x - 1; this.R[(x - 1) * I + NEXT] = x }
       level.push(x); firsts.push(keys[at])
     }
+    this.tail = level[level.length - 1]
     this._leaves(keys, level, firsts)
     while (level.length > 1) {
       const up = []; const upFirsts = []
@@ -287,6 +297,9 @@ class FlatNum extends Flat {
   }
 
   insert (key, value) {
+    // Keys that arrive in order go straight to the end
+    const n = this.R[this.tail * I + N]
+    if (n > 0 && n < CAP && key > this.K[this.tail * F + n - 1]) { this._put(this.tail, n, key, value); return true }
     if (this.R[this.root * I + N] === CAP) {
       const root = this._node()
       this.R[root * I + REF] = this.root
@@ -405,6 +418,12 @@ class FlatStr extends Flat {
   insert (key, value) {
     if (this.size === 0) this.prefix = key
     else if (!key.startsWith(this.prefix)) this._shrink(shared(key, this.prefix))
+    // Keys that arrive in order go straight to the end
+    const n = this.R[this.tail * I + N]
+    if (n > 0 && n < CAP && key > this.keys[this.R[this.tail * I + REF + n - 1]]) {
+      this.keys[this._put(this.tail, n, head(key, this.R[this.tail * I + SKIP]), value)] = key
+      return true
+    }
     if (this.R[this.root * I + N] === CAP) {
       const root = this._node()
       this.seps[root] = []

@@ -3,7 +3,6 @@
 const env = typeof process === 'undefined' || !process.env ? {} : process.env
 module.exports = {
   CAP: +env.BEE_CAP || 32, // keys per node
-  FAST_FROM: +env.BEE_FAST_FROM || 500, // above this many keys `auto` moves to `fast`
-  BIG_FROM: +env.BEE_BIG_FROM || 100000, // and above this many to `big`
+  BIG_FROM: +env.BEE_BIG_FROM || 100000, // above this many keys `auto` moves from `fast` to `big`
   SEARCH: env.BEE_SEARCH || 'jump'
 }

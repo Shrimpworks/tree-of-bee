@@ -41,8 +41,8 @@ class Node {
     this.n = 0
     this.skip = 0 // characters left out of the heads
     this.leaf = leaf
-    this.keys = new Array(CAP).fill(undefined)
-    this.refs = new Array(leaf ? CAP : CAP + 1).fill(undefined)
+    this.keys = new Array(CAP)
+    this.refs = new Array(leaf ? CAP : CAP + 1)
     this.prev = null
     this.next = null
   }
@@ -57,7 +57,7 @@ class StrTree {
     this.free = []
     this.size = 0
     this.prefix = '' // what all keys in the tree start with
-    this.root = this._node(true)
+    this.root = this.tail = this._node(true) // tail is the last leaf
   }
 
   _node (leaf) {
@@ -83,6 +83,13 @@ class StrTree {
   insert (key, value) {
     if (this.size === 0) this.prefix = key
     else if (!key.startsWith(this.prefix)) this._shrink(shared(key, this.prefix))
+    // Keys that arrive in order go straight to the end
+    const tail = this.tail; const last = tail.n
+    if (last > 0 && last < CAP && key > tail.keys[last - 1]) {
+      this.pool[tail.base + last] = head(key, tail.skip)
+      tail.keys[last] = key; tail.refs[last] = value; tail.n++; this.size++
+      return true
+    }
 
     if (this.root.n === CAP) {
       const root = this._node(false)
@@ -131,7 +138,7 @@ class StrTree {
       r.n = CAP - h
       sep = r.keys[0]
       r.next = l.next; r.prev = l
-      if (r.next) r.next.prev = r
+      if (r.next) r.next.prev = r; else this.tail = r
       l.next = r
     } else {
       h = edge ? CAP - 2 : CAP >> 1
@@ -198,7 +205,7 @@ class StrTree {
   _drop (x, path, at) {
     const pool = this.pool
     if (x.prev) x.prev.next = x.next
-    if (x.next) x.next.prev = x.prev
+    if (x.next) x.next.prev = x.prev; else this.tail = x.prev
     this.free.push(x.base)
     let d = path.length - 1
     while (path[d].n === 0) this.free.push(path[d--].base)
@@ -254,6 +261,7 @@ class StrTree {
       before = x
       level.push(x); firsts.push(keys[at])
     }
+    this.tail = before
     this._heads(level, firsts)
     while (level.length > 1) {
       const up = []; const upFirsts = []
@@ -282,7 +290,16 @@ class StrTree {
   // Gives a key that is there another value
   replace (key, value) { const { leaf, i } = this._seek(key, false); leaf.refs[i] = value }
   _key (x, i) { return x.keys[i] }
-  collect (b, reverse, limit, keys, values) { collect(this, b, reverse, limit, keys, values) }
+  // See plain.js. Comparing the strings is fine here: it happens once or a few times per range
+  _end (x, high, include) { return x.n === 0 || x.keys[x.n - 1] < high ? -1 : this._start(x, high, include) }
+  _start (x, low, after) {
+    const keys = x.keys
+    let lo = 0; let hi = x.n
+    while (lo < hi) { const m = (lo + hi) >> 1; const k = keys[m]; if (k < low || (after && k === low)) lo = m + 1; else hi = m }
+    return lo
+  }
+
+  collect (low, lowMode, high, highMode, reverse, limit, keys, values) { collect(this, low, lowMode, high, highMode, reverse, limit, keys, values) }
   range (b, out) { return scan(this, b, out) }
   walk (fn) { walk(this, fn) }
 }

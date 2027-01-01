@@ -9,7 +9,7 @@ class Node {
     this.base = base
     this.n = 0
     this.leaf = leaf
-    this.refs = new Array(leaf ? CAP : CAP + 1).fill(undefined)
+    this.refs = new Array(leaf ? CAP : CAP + 1)
     this.prev = null
     this.next = null
   }
@@ -23,7 +23,7 @@ class NumTree {
     this.used = 0
     this.free = []
     this.size = 0
-    this.root = this._node(true)
+    this.root = this.tail = this._node(true) // tail is the last leaf
   }
 
   _node (leaf) {
@@ -43,6 +43,12 @@ class NumTree {
   }
 
   insert (key, value) {
+    // Keys that arrive in order go straight to the end
+    const tail = this.tail; const n = tail.n
+    if (n > 0 && n < CAP && key > this.pool[tail.base + n - 1]) {
+      this.pool[tail.base + n] = key; tail.refs[n] = value; tail.n++; this.size++
+      return true
+    }
     if (this.root.n === CAP) {
       const root = this._node(false)
       root.refs[0] = this.root
@@ -81,7 +87,7 @@ class NumTree {
       r.n = CAP - h
       sep = pool[rb]
       r.next = l.next; r.prev = l
-      if (r.next) r.next.prev = r
+      if (r.next) r.next.prev = r; else this.tail = r
       l.next = r
     } else {
       h = edge ? CAP - 2 : CAP >> 1
@@ -115,7 +121,7 @@ class NumTree {
   _drop (x, path, at) {
     const pool = this.pool
     if (x.prev) x.prev.next = x.next
-    if (x.next) x.next.prev = x.prev
+    if (x.next) x.next.prev = x.prev; else this.tail = x.prev
     this.free.push(x.base)
     let d = path.length - 1
     while (path[d].n === 0) this.free.push(path[d--].base)
@@ -154,6 +160,7 @@ class NumTree {
       before = x
       level.push(x); firsts.push(keys[at])
     }
+    this.tail = before
     while (level.length > 1) {
       const up = []; const upFirsts = []
       for (let at = 0; at < level.length; at += FILL) {
@@ -173,7 +180,15 @@ class NumTree {
   // Gives a key that is there another value
   replace (key, value) { const { leaf, i } = this._seek(key, false); leaf.refs[i] = value }
   _key (x, i) { return this.pool[x.base + i] }
-  collect (b, reverse, limit, keys, values) { collect(this, b, reverse, limit, keys, values) }
+  // See plain.js
+  _end (x, high, include) {
+    const pool = this.pool; const b = x.base
+    if (x.n === 0 || pool[b + x.n - 1] < high) return -1
+    return include ? upper(pool, b, x.n, high) : lower(pool, b, x.n, high)
+  }
+
+  _start (x, low, after) { return after ? upper(this.pool, x.base, x.n, low) : lower(this.pool, x.base, x.n, low) }
+  collect (low, lowMode, high, highMode, reverse, limit, keys, values) { collect(this, low, lowMode, high, highMode, reverse, limit, keys, values) }
   range (b, out) { return scan(this, b, out) }
   walk (fn) { walk(this, fn) }
 }
