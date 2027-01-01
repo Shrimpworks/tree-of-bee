@@ -13,8 +13,6 @@ npm login
 npm publish
 ```
 
-Then change the install command in `README.md` to `npm install tree-of-bee`, and take out the note that it isn't on npm yet.
-
 ## Connect GitHub
 
 Do this right before the second release: the connection expires if nothing is published with it within two days. It needs npm 11.15 or newer.

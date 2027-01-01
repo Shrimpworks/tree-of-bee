@@ -18,10 +18,10 @@ You use it like a `Map`, but it can also give you everything between two keys, t
 ## Install
 
 ```bash
-npm install github:Shrimpworks/tree-of-bee
+npm install tree-of-bee
 ```
 
-Not on npm yet. It is young: version 0.1, so things may still change.
+It is young: version 0.1, so things may still change.
 
 ## Use
 
