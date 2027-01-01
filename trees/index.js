@@ -3,7 +3,7 @@
 // get(key), insert(key, value) -> was it new?, delete(key) -> was it there?, range({$gt|$gte, $lt|$lte}, out), walk(fn)
 const Avl = require('@seald-io/binary-search-tree').AVLTree
 const Sorted = require('sorted-btree').default
-const { compareThings } = require('../../../lib/model')
+const { compareThings } = require('../compare')
 const { PlainTree } = require('./plain')
 const { NumTree } = require('./num')
 const { StrTree } = require('./str')

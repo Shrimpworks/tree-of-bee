@@ -1,6 +1,10 @@
 # How fast can a sorted tree for JavaScript get?
 
-Experiments, for fun and learning. Nothing in the NeDB package uses them.
+Experiments with sorted trees (B+trees), for fun and learning. It started as a question about [NeDB](https://github.com/dills122/nedb), an embedded JavaScript database, whose indexes are sorted trees.
+
+- [All measurements](measured/README.md)
+- [Research](docs/research.md): what others do, and whether it fits JavaScript
+- [Plan](docs/plan.md): what comes next
 
 ## Short answer
 
@@ -48,21 +52,6 @@ Small differences mean nothing here: treat anything under about 15% as equal. Al
 - **Key starts when keys share long beginnings** (`path`, like `customers/eu-west/000123/orders/…`). At 100,000 keys `heads` and `flat` do no better than `plain`. At a million they do.
 - **Sorting only when needed** (`lazy`). Great until you mix reading and writing: 75,000 ns per operation at 100,000 ids, against 500 for the trees.
 
-## What others are exploring
-
-| Idea | Fits JavaScript? | Source |
-|---|---|---|
-| Key starts next to each other, and skipping shared beginnings | Yes, this is `heads` | [B-Trees Are Back](https://dl.acm.org/doi/10.1145/3709664), 2025 (only the abstract and summaries were readable from here) |
-| The same in a new Rust map, with a SIMD count inside the node | Partly. SIMD needs WebAssembly | [bbtree](https://github.com/XiangpengHao/bbtree) |
-| Gaps in nodes, so inserts move less, and SIMD search | In WebAssembly. Numbers only, no strings yet | [BS-tree](https://arxiv.org/html/2505.01180v2), 2025 |
-| Comparing a few bytes of all keys in a node at once | In WebAssembly | [FB+-tree](https://arxiv.org/html/2503.23397v1), 2025 |
-| Big leaves that are not fully sorted | Yes, not tried | [BP-tree](https://www.vldb.org/pvldb/vol16/p2976-xu.pdf), 2023 |
-| Tries: walk through the bytes of a key and never compare whole keys | Best in WebAssembly, not tried | [ART](https://db.in.tum.de/~leis/papers/ART.pdf), [HOT](https://15721.courses.cs.cmu.edu/spring2019/papers/08-oltpindexes2/p521-binna.pdf) |
-| Learned indexes: predict where a key sits | Poor fit. Good at reading numbers, but sensitive to the data, and the authors say older trees remain better for keys of different lengths | [Are Updatable Learned Indexes Ready?](https://www.vldb.org/pvldb/vol15/p3004-wongkham.pdf), 2022 |
-| WebAssembly reading JavaScript strings without copying | Chrome 130, Firefox 134, Safari 26.2. Not tried. It can save at most the 50 ns of copying | [Proposal](https://github.com/WebAssembly/js-string-builtins), versions from MDN's compatibility data |
-
-WebAssembly works in Node and browsers. React Native is only [starting to support it](https://www.callstack.com/newsletters/react-native-evals-expo-sdk-55-and-webassembly-in-hermes), and we tested nothing there. Native modules need a build for every system and don't work in browsers.
-
 ## Limits
 
 - One cloud machine, one version of Node, one processor type. Browsers and React Native were not measured.
@@ -70,6 +59,14 @@ WebAssembly works in Node and browsers. React Native is only [starting to suppor
 - `NaN` as a key gets its own place, before the numbers. NeDB's comparison calls it equal to every number.
 - Nodes are removed when empty, but never merged. After many deletes a tree takes more memory than it needs.
 - WebAssembly needs at least 64 kB per tree, which is a lot for an index with 100 keys.
+
+## What is where
+
+- `trees/`: the trees. `index.js` lists them all
+- `native/`: the C version, for WebAssembly and Node
+- `compare.js`: NeDB's order of keys, which all trees follow
+- `check.js`: compares every answer of every tree with a plain sorted array
+- `bench/`: the benchmark. `measured/`: its results
 
 ## Try it
 

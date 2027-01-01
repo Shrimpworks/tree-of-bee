@@ -1,7 +1,7 @@
 {
-  "name": "btree-experiments",
+  "name": "sorted-trees",
   "private": true,
-  "description": "Sorted tree experiments. Not part of the published package",
+  "description": "Fast sorted trees (B+trees) for JavaScript: experiments, benchmarks and research",
   "scripts": {
     "build": "node native/build.js",
     "test": "node check.js",
